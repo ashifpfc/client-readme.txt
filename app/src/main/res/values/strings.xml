@@ -1,0 +1,70 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Pendant</string>
+    <string name="version_label">Version %1$s</string>
+    <string name="tagline">A small badge that hangs just under your front camera.</string>
+
+    <string name="sec_preview">PREVIEW</string>
+    <string name="sec_switch">OVERLAY</string>
+    <string name="sec_badge">BADGE</string>
+    <string name="sec_text">TEXT BADGE</string>
+    <string name="sec_image">PICTURE BADGE</string>
+    <string name="sec_position">POSITION AND SIZE</string>
+    <string name="sec_motion">MOVEMENT</string>
+
+    <string name="enable_label">Show pendant on all screens</string>
+    <string name="enable_hint">Stays visible over other apps and on the home screen.</string>
+    <string name="perm_granted">Display permission: granted</string>
+    <string name="perm_missing">Display permission: not granted yet</string>
+    <string name="grant_permission">Grant permission</string>
+    <string name="need_permission_first">Allow display over other apps first, then switch it on.</string>
+    <string name="perm_open_failed">Could not open the permission screen on this phone.</string>
+
+    <string name="mode_label">What to show</string>
+    <string name="mode_text">Text</string>
+    <string name="mode_image">Picture</string>
+    <string name="border_label">Thin outline around badge</string>
+
+    <string name="name_hint">Your full name</string>
+    <string name="font_label">Font style</string>
+    <string name="text_size_label">Text size</string>
+    <string name="text_color_label">Text colour</string>
+    <string name="pill_color_label">Background colour</string>
+    <string name="alpha_label">Background transparency</string>
+    <string name="string_color_label">Thread colour</string>
+
+    <string name="pick_image">Choose picture</string>
+    <string name="clear_image">Remove picture</string>
+    <string name="shape_label">Crop shape</string>
+    <string name="shape_circle">Circle</string>
+    <string name="shape_pill">Rounded pill</string>
+    <string name="img_size_label">Badge size</string>
+    <string name="image_saved">Picture set.</string>
+    <string name="image_removed">Picture removed.</string>
+    <string name="image_failed">That picture could not be read.</string>
+    <string name="no_gallery">No picture app found on this phone.</string>
+
+    <string name="x_label">Move left / right</string>
+    <string name="y_label">Distance from top of screen</string>
+    <string name="len_label">Thread length</string>
+    <string name="scale_label">Overall size</string>
+    <string name="auto_y">Detect camera position</string>
+    <string name="reset_all">Reset everything</string>
+    <string name="auto_done">Measuring the camera cut-out…</string>
+    <string name="auto_needs_on">Switch the pendant on first, then detect.</string>
+    <string name="reset_done">Settings reset.</string>
+    <string name="position_hint">Set the distance so the thread starts right at the bottom edge of the camera.</string>
+
+    <string name="sway_off">No movement</string>
+    <string name="sway_idle">Gentle sway</string>
+    <string name="sway_motion">Follow phone movement</string>
+    <string name="sens_label">Swing strength</string>
+    <string name="sensor_note">This phone has no motion sensor, so gentle sway is used instead.</string>
+    <string name="motion_hint">Tilt or shake the phone and the badge swings, overshoots and settles like a real pendant.</string>
+
+    <string name="channel_name">Pendant</string>
+    <string name="channel_desc">Keeps the floating pendant running.</string>
+    <string name="notif_title">Pendant is showing</string>
+    <string name="notif_text">Tap to change how it looks.</string>
+    <string name="notif_turn_off">Turn off</string>
+</resources>

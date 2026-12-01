@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="font_names">
+        <item>Sans — regular</item>
+        <item>Sans — bold</item>
+        <item>Sans — medium</item>
+        <item>Sans — light</item>
+        <item>Condensed — bold</item>
+        <item>Serif — regular</item>
+        <item>Serif — bold</item>
+        <item>Monospace — bold</item>
+        <item>Casual</item>
+        <item>Bold italic</item>
+    </string-array>
+</resources>
