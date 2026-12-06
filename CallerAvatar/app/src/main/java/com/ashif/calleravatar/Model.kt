@@ -153,6 +153,7 @@ object Prefs {
     const val WATCH_WA = "watch_wa"
     const val WATCH_IMO = "watch_imo"
     const val HOLD_AFTER = "hold_after"
+    const val OUTGOING = "outgoing"
 
     val COLORS = intArrayOf(
         0xFF2F6FED.toInt(), 0xFF18A558.toInt(), 0xFFEF7D00.toInt(),
