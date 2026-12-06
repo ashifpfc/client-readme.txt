@@ -25,6 +25,9 @@ class PersonEditActivity : AppCompatActivity() {
     private lateinit var rbFemale: RadioButton
     private lateinit var rbDrawn: RadioButton
     private lateinit var rbPhoto: RadioButton
+    private lateinit var rbDrawnBody: RadioButton
+    private lateinit var rbPhotoBody: RadioButton
+    private var rig: Rig? = null
 
     private val pickPhoto = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -38,6 +41,26 @@ class PersonEditActivity : AppCompatActivity() {
         person.photo = name
         person.face = 0
         rbPhoto.isChecked = true
+        refreshPreview()
+    }
+
+    private val pickBody = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri == null) return@registerForActivityResult
+        Toast.makeText(this, "Reading picture...", Toast.LENGTH_SHORT).show()
+        val name = Util.importFullPhoto(this, contentResolver, uri, person.id)
+        if (name == null) {
+            Toast.makeText(this, "Could not read that picture", Toast.LENGTH_SHORT).show()
+            return@registerForActivityResult
+        }
+        person.bodyPhoto = name
+        person.body = 1
+        rbPhotoBody.isChecked = true
+        val bmp = Util.loadPhoto(this, name)
+        rig = if (bmp != null) AutoRig.detect(bmp) else null
+        person.rigJson = rig?.toJson()?.toString()
+        pushRigToSliders()
         refreshPreview()
     }
 
@@ -59,6 +82,8 @@ class PersonEditActivity : AppCompatActivity() {
         rbFemale = findViewById(R.id.rbFemale)
         rbDrawn = findViewById(R.id.rbDrawn)
         rbPhoto = findViewById(R.id.rbPhoto)
+        rbDrawnBody = findViewById(R.id.rbDrawnBody)
+        rbPhotoBody = findViewById(R.id.rbPhotoBody)
         preview = findViewById(R.id.avPreview)
 
         etName.setText(person.name)
@@ -66,6 +91,23 @@ class PersonEditActivity : AppCompatActivity() {
         etAppName.setText(person.appName)
         if (person.style == 1) rbFemale.isChecked = true else rbMale.isChecked = true
         if (person.face == 0) rbPhoto.isChecked = true else rbDrawn.isChecked = true
+        if (person.body == 1) rbPhotoBody.isChecked = true else rbDrawnBody.isChecked = true
+        rig = Rig.fromJson(person.rigJson)
+
+        findViewById<android.widget.RadioGroup>(R.id.rgBody).setOnCheckedChangeListener { _, _ ->
+            person.body = if (rbPhotoBody.isChecked) 1 else 0
+            refreshPreview()
+        }
+        findViewById<Button>(R.id.btnBody).setOnClickListener {
+            pickBody.launch(arrayOf("image/*"))
+        }
+        rigSlider(R.id.sRNeck, R.id.lbRNeck, "Neck line") { r, v -> r.neck = v }
+        rigSlider(R.id.sRShld, R.id.lbRShld, "Shoulder line") { r, v -> r.shoulder = v }
+        rigSlider(R.id.sRWaist, R.id.lbRWaist, "Waist line") { r, v -> r.waist = v }
+        rigSlider(R.id.sRCrotch, R.id.lbRCrotch, "Hip line") { r, v -> r.crotch = v }
+        rigSlider(R.id.sRKnee, R.id.lbRKnee, "Knee line") { r, v -> r.knee = v }
+        rigSlider(R.id.sRMth, R.id.lbRMth, "Mouth line") { r, v -> r.mouth = v }
+        pushRigToSliders()
 
         val spTone = findViewById<Spinner>(R.id.spTone)
         spTone.adapter = ArrayAdapter(
@@ -125,6 +167,8 @@ class PersonEditActivity : AppCompatActivity() {
             person.appName = etAppName.text.toString().trim()
             person.style = if (rbFemale.isChecked) 1 else 0
             person.face = if (rbPhoto.isChecked) 0 else 1
+            person.body = if (rbPhotoBody.isChecked) 1 else 0
+            person.rigJson = rig?.toJson()?.toString()
             if (person.name.isEmpty()) {
                 Toast.makeText(this, "Please type a name", Toast.LENGTH_SHORT).show()
             } else {
@@ -159,6 +203,42 @@ class PersonEditActivity : AppCompatActivity() {
         }
     }
 
+    private val rigSetters = HashMap<Int, (Rig) -> Float>()
+
+    private fun rigSlider(id: Int, labelId: Int, title: String, set: (Rig, Float) -> Unit) {
+        val sl = findViewById<Slider>(id)
+        val lb = findViewById<TextView>(labelId)
+        sl.addOnChangeListener { _, value, fromUser ->
+            lb.text = title + ": " + value.toInt() + " %"
+            if (fromUser) {
+                val r = rig
+                if (r != null) {
+                    set(r, value / 100f)
+                    person.rigJson = r.toJson().toString()
+                    refreshPreview()
+                }
+            }
+        }
+    }
+
+    private fun setSl(id: Int, v: Float) {
+        val sl = findViewById<Slider>(id)
+        var x = v * 100f
+        if (x < sl.valueFrom) x = sl.valueFrom
+        if (x > sl.valueTo) x = sl.valueTo
+        sl.value = x
+    }
+
+    private fun pushRigToSliders() {
+        val r = rig ?: return
+        setSl(R.id.sRNeck, r.neck)
+        setSl(R.id.sRShld, r.shoulder)
+        setSl(R.id.sRWaist, r.waist)
+        setSl(R.id.sRCrotch, r.crotch)
+        setSl(R.id.sRKnee, r.knee)
+        setSl(R.id.sRMth, r.mouth)
+    }
+
     private fun refreshPreview() {
         preview.head = Util.loadPhoto(this, person.photo)
         preview.initials = Util.initials(etName.text.toString())
@@ -170,6 +250,21 @@ class PersonEditActivity : AppCompatActivity() {
         preview.style = person.style
         preview.faceMode = person.face
         preview.tone = person.tone
+        if (person.body == 1 && person.bodyPhoto != null) {
+            val bmp = Util.loadPhoto(this, person.bodyPhoto)
+            if (rig == null && bmp != null) {
+                rig = AutoRig.detect(bmp)
+                person.rigJson = rig?.toJson()?.toString()
+                pushRigToSliders()
+            }
+            preview.rig = rig
+            preview.photo = bmp
+            findViewById<TextView>(R.id.tvRig).text =
+                "Picture loaded. If the cut lines look wrong, move the sliders below."
+        } else {
+            preview.rig = null
+            preview.photo = null
+        }
         preview.refreshSkin()
         preview.invalidate()
     }

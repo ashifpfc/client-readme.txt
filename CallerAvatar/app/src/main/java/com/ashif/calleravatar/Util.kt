@@ -55,6 +55,30 @@ object Util {
         }
     }
 
+    fun importFullPhoto(c: Context, cr: ContentResolver, uri: Uri, id: String): String? {
+        return try {
+            val bounds = BitmapFactory.Options()
+            bounds.inJustDecodeBounds = true
+            cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+            var scale = 1
+            val big = maxOf(bounds.outWidth, bounds.outHeight)
+            while (big / scale > 1100) scale *= 2
+            val o = BitmapFactory.Options()
+            o.inSampleSize = scale
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888
+            val raw = cr.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, o) }
+                ?: return null
+            val cut = AutoRig.cutout(raw)
+            val name = "body_" + id + ".png"
+            FileOutputStream(photoFile(c, name)).use { out ->
+                cut.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            name
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun initials(name: String?): String {
         val n = name?.trim() ?: ""
         if (n.isEmpty()) return "?"

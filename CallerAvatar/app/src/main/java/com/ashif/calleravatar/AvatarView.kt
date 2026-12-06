@@ -42,6 +42,13 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
     var style: Int = 0
     var faceMode: Int = 1
     var tone: Int = 1
+    var photo: Bitmap? = null
+        set(value) {
+            field = value
+            photoSkin = samplePhotoSkin()
+        }
+    var rig: Rig? = null
+    private var photoSkin = 0xFFE3B89A.toInt()
 
     private var x = -1f
     private var dir = 1
@@ -68,6 +75,7 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
     private val clip = Path()
     private val pa = Path()
     private val srcR = Rect()
+    private val bmpPaint = Paint(Paint.FILTER_BITMAP_FLAG or Paint.ANTI_ALIAS_FLAG)
     private val dstR = RectF()
 
     private val hairDark = 0xFF241B18.toInt()
@@ -92,6 +100,14 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             style = person.style
             faceMode = person.face
             tone = person.tone
+            if (person.body == 1 && person.bodyPhoto != null) {
+                val bp = Util.loadPhoto(c, person.bodyPhoto)
+                rig = Rig.fromJson(person.rigJson) ?: bp?.let { AutoRig.detect(it) }
+                photo = bp
+            } else {
+                rig = null
+                photo = null
+            }
         } else {
             head = null
             initials = Util.initials(fallbackLabel)
@@ -104,6 +120,8 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             style = 0
             faceMode = 1
             tone = 1
+            rig = null
+            photo = null
         }
         invalidate()
     }
@@ -208,6 +226,14 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             if (blink < 0f) blink = 0f
         }
 
+        if (photo != null && rig != null) {
+            drawPhotoRig(canvas, x, height.toFloat() - H * 0.02f, H)
+            if (showBubble && !label.isNullOrBlank())
+                drawBubble(canvas, x, height.toFloat() - H * 1.02f, H)
+            postInvalidateOnAnimation()
+            return
+        }
+
         val bob = if (standStill) 0f else (abs(sin(phase)).toFloat() * H * 0.016f)
         val ground = height.toFloat() - H * 0.02f
         val top = ground - H - bob
@@ -236,6 +262,169 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         if (showBubble && !label.isNullOrBlank()) drawBubble(canvas, cx, top, H)
 
         postInvalidateOnAnimation()
+    }
+
+    // ----------------------------------------------------------- photo rig
+
+    private fun samplePhotoSkin(): Int {
+        val b = photo ?: return 0xFFE3B89A.toInt()
+        val g = rig ?: return 0xFFE3B89A.toInt()
+        return try {
+            val hH = (g.neck - g.top) * b.height
+            val sx = (g.cx * b.width).toInt().coerceIn(0, b.width - 1)
+            val sy = (g.eye * b.height - hH * 0.18f).toInt().coerceIn(0, b.height - 1)
+            b.getPixel(sx, sy)
+        } catch (e: Exception) {
+            0xFFE3B89A.toInt()
+        }
+    }
+
+    private fun clipPart(c: Canvas, b: Bitmap, l: Float, t: Float, r: Float, bo: Float) {
+        c.save()
+        c.clipRect(l, t, r, bo)
+        c.drawBitmap(b, 0f, 0f, bmpPaint)
+        c.restore()
+    }
+
+    private fun drawPhotoRig(c: Canvas, cxv: Float, groundY: Float, H: Float) {
+        val b = photo ?: return
+        val g = rig ?: return
+        val bw = b.width.toFloat()
+        val bh = b.height.toFloat()
+        val figTop = g.top * bh
+        val figBot = g.bottom * bh
+        val figH = (figBot - figTop).coerceAtLeast(1f)
+        val s = H / figH
+        val figCx = g.cx * bw
+        val bob = if (standStill) 0f else abs(sin(phase)).toFloat() * figH * 0.012f
+
+        val neckY = g.neck * bh
+        val shY = g.shoulder * bh
+        val waistY = g.waist * bh
+        val crY = g.crotch * bh
+        val kneeY = g.knee * bh
+        val botY = figBot
+        val mouthY = g.mouth * bh
+        val eyeY = g.eye * bh
+        val tL = g.torsoL * bw
+        val tR = g.torsoR * bw
+        val lX = g.left * bw
+        val rX = g.right * bw
+        val pad = figH * 0.012f
+        val headH = (neckY - figTop).coerceAtLeast(4f)
+
+        p.style = Paint.Style.FILL
+        p.color = Color.argb(44, 0, 0, 0)
+        c.drawOval(cxv - H * 0.15f, groundY - H * 0.018f, cxv + H * 0.15f, groundY + H * 0.018f, p)
+
+        c.save()
+        c.translate(cxv, groundY + bob * s)
+        if (dir < 0 && !standStill) c.scale(-1f, 1f)
+        c.scale(s, s)
+        c.translate(-figCx, -figBot)
+
+        // legs
+        for (sg in intArrayOf(-1, 1)) {
+            val fwd = sin(phase + if (sg == 1) 0.0 else Math.PI).toFloat()
+            val a1 = if (standStill) 0f else fwd * 0.30f
+            val bend = if (standStill) 0f else (if (fwd < 0f) -fwd else 0f) * 0.45f
+            val hipX = figCx + sg * figH * 0.030f
+            val x0 = if (sg < 0) lX - pad else figCx - pad
+            val x1 = if (sg < 0) figCx + pad else rX + pad
+            c.save()
+            c.rotate(Math.toDegrees(a1.toDouble()).toFloat(), hipX, crY)
+            clipPart(c, b, x0, crY - pad, x1, kneeY + pad)
+            c.save()
+            c.rotate(-Math.toDegrees(bend.toDouble()).toFloat(), hipX, kneeY)
+            clipPart(c, b, x0, kneeY - pad, x1, botY + pad * 2)
+            c.restore()
+            c.restore()
+        }
+
+        // pelvis + torso
+        clipPart(c, b, lX - pad, waistY, rX + pad, crY + pad)
+        clipPart(c, b, tL - pad, neckY - pad, tR + pad, waistY + pad)
+
+        // head and jaw
+        val tilt = if (standStill) sin(phase * 0.6).toFloat() * 1.2f
+        else sin(phase * 0.5).toFloat() * 2.2f
+        val jaw = mouth * headH * 0.085f
+        c.save()
+        c.rotate(tilt, figCx, neckY)
+        clipPart(c, b, lX - pad, figTop - pad * 3, rX + pad, mouthY)
+        if (jaw > 0.4f) {
+            p.color = 0xFF2A1316.toInt()
+            c.drawRect(figCx - headH * 0.17f, mouthY - jaw * 0.2f,
+                figCx + headH * 0.17f, mouthY + jaw, p)
+        }
+        c.save()
+        c.translate(0f, jaw)
+        clipPart(c, b, lX - pad, mouthY, rX + pad, neckY + pad)
+        c.restore()
+        if (blink > 0.02f) {
+            val a = (blink.coerceIn(0f, 1f) * 255f).toInt()
+            p.color = Color.argb(a, Color.red(photoSkin), Color.green(photoSkin), Color.blue(photoSkin))
+            c.drawRoundRect(
+                figCx - headH * 0.30f, eyeY - headH * 0.075f,
+                figCx + headH * 0.30f, eyeY + headH * 0.075f,
+                headH * 0.06f, headH * 0.06f, p
+            )
+            p.color = Color.argb((a * 0.7f).toInt(), 70, 48, 42)
+            c.drawRect(figCx - headH * 0.26f, eyeY - headH * 0.006f,
+                figCx + headH * 0.26f, eyeY + headH * 0.012f, p)
+        }
+        c.restore()
+
+        // arms
+        val gA = gestureA()
+        val gB = gestureBend()
+        val wob = sin(gOsc).toFloat() * gestureOsc()
+        for (sg in intArrayOf(-1, 1)) {
+            val useG = gW > 0.01f && (gBoth || sg == gSide)
+            var aOut = if (standStill) 0.04f else -sin(phase).toFloat() * 0.34f
+            var bend = 0.12f
+            if (useG) {
+                aOut = aOut * (1f - gW) + (gA + wob) * gW
+                bend = bend * (1f - gW) + gB * gW
+            }
+            val aDeg = Math.toDegrees(aOut.toDouble()).toFloat()
+            val bDeg = Math.toDegrees(bend.toDouble()).toFloat()
+            c.save()
+            if (g.tpose) {
+                val armY = g.armY * bh
+                val pivX = if (sg < 0) tL else tR
+                val elb = if (sg < 0) g.elbowL * bw else g.elbowR * bw
+                val tip = if (sg < 0) lX - pad else rX + pad
+                val band = (armY - shY).coerceAtLeast(figH * 0.02f)
+                val yTop = shY - pad
+                val yBot = armY + band * 1.5f + pad
+                c.rotate(sg * (aDeg - 90f), pivX, armY)
+                val ux0 = if (sg < 0) elb - pad else pivX - pad
+                val ux1 = if (sg < 0) pivX + pad else elb + pad
+                clipPart(c, b, ux0, yTop, ux1, yBot)
+                c.save()
+                c.rotate(sg * bDeg, elb, armY)
+                val fx0 = if (sg < 0) tip else elb - pad
+                val fx1 = if (sg < 0) elb + pad else tip
+                clipPart(c, b, fx0, yTop, fx1, yBot)
+                c.restore()
+            } else {
+                val pivX = if (sg < 0) tL else tR
+                val elbY = g.elbowY * bh
+                val wrY = g.wristY * bh
+                val x0 = if (sg < 0) lX - pad else tR - pad
+                val x1 = if (sg < 0) tL + pad else rX + pad
+                c.rotate(sg * aDeg, pivX, shY)
+                clipPart(c, b, x0, shY - pad, x1, elbY + pad)
+                c.save()
+                c.rotate(sg * bDeg, pivX, elbY)
+                clipPart(c, b, x0, elbY - pad, x1, wrY + figH * 0.07f)
+                c.restore()
+            }
+            c.restore()
+        }
+
+        c.restore()
     }
 
     // ------------------------------------------------------------- helpers

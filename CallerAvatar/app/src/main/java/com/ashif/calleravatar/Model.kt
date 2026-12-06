@@ -17,7 +17,10 @@ class Person(
     var mouthLine: Float = 0.68f,
     var style: Int = 0,
     var face: Int = 1,
-    var tone: Int = 1
+    var tone: Int = 1,
+    var body: Int = 0,
+    var bodyPhoto: String? = null,
+    var rigJson: String? = null
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -34,6 +37,9 @@ class Person(
         o.put("style", style)
         o.put("face", face)
         o.put("tone", tone)
+        o.put("body", body)
+        o.put("bodyPhoto", bodyPhoto ?: "")
+        o.put("rigJson", rigJson ?: "")
         return o
     }
 
@@ -54,6 +60,11 @@ class Person(
             p.style = o.optInt("style", 0)
             p.face = o.optInt("face", 1)
             p.tone = o.optInt("tone", 1)
+            p.body = o.optInt("body", 0)
+            val bp = o.optString("bodyPhoto", "")
+            p.bodyPhoto = if (bp.isEmpty()) null else bp
+            val rj = o.optString("rigJson", "")
+            p.rigJson = if (rj.isEmpty()) null else rj
             return p
         }
     }

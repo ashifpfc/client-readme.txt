@@ -75,6 +75,46 @@
         </RadioGroup>
 
         <TextView
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="CHARACTER" />
+
+        <RadioGroup
+            android:id="@+id/rgBody"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbDrawnBody"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Drawn" />
+
+            <RadioButton
+                android:id="@+id/rbPhotoBody"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:text="Photo character" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/btnBody"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Choose full body picture" />
+
+        <TextView
+            android:id="@+id/tvRig"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Stand straight, full body, plain background works best." />
+
+        <TextView
             style="@style/RowLbl"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
@@ -205,6 +245,103 @@
             android:stepSize="1"
             android:valueFrom="40"
             android:valueTo="90" />
+
+        <TextView
+            android:id="@+id/hdRig"
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="CUT LINES (only if the automatic ones are off)" />
+
+        <TextView
+            android:id="@+id/lbRNeck"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sRNeck"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="5"
+            android:valueTo="45" />
+
+        <TextView
+            android:id="@+id/lbRShld"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sRShld"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="8"
+            android:valueTo="55" />
+
+        <TextView
+            android:id="@+id/lbRWaist"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sRWaist"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="25"
+            android:valueTo="70" />
+
+        <TextView
+            android:id="@+id/lbRCrotch"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sRCrotch"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="35"
+            android:valueTo="80" />
+
+        <TextView
+            android:id="@+id/lbRKnee"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sRKnee"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="50"
+            android:valueTo="92" />
+
+        <TextView
+            android:id="@+id/lbRMth"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sRMth"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="2"
+            android:valueTo="40" />
 
         <Button
             android:id="@+id/btnSave"
