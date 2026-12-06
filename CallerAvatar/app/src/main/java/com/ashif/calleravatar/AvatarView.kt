@@ -40,6 +40,8 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
     var mouthLine: Float = 0.68f
     var standStill: Boolean = false
     var style: Int = 0
+    var faceMode: Int = 1
+    var tone: Int = 1
 
     private var x = -1f
     private var dir = 1
@@ -88,6 +90,8 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             eyeLine = person.eyeLine
             mouthLine = person.mouthLine
             style = person.style
+            faceMode = person.face
+            tone = person.tone
         } else {
             head = null
             initials = Util.initials(fallbackLabel)
@@ -98,11 +102,19 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             eyeLine = 0.42f
             mouthLine = 0.68f
             style = 0
+            faceMode = 1
+            tone = 1
         }
         invalidate()
     }
 
+    private fun toneColor(): Int {
+        val t = Prefs.TONES
+        return t[if (tone in t.indices) tone else 1]
+    }
+
     private fun sampleSkin(): Int {
+        if (faceMode == 1) return toneColor()
         val b = head ?: return 0xFFE3B89A.toInt()
         return try {
             val ss = min(b.width, b.height) / zoom.coerceAtLeast(0.5f)
@@ -554,6 +566,11 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         val hr = hl + hd
         val hb = ht + hd
 
+        if (faceMode == 1 || head == null) {
+            drawDrawnFace(c, cx, ht, hd, female)
+            return
+        }
+
         clip.reset()
         clip.addOval(hl, ht, hr, hb, Path.Direction.CW)
         c.save()
@@ -623,6 +640,242 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         p.color = withAlpha(darken(skin, 0.82f), 90)
         c.drawOval(hl, ht, hr, hb, p)
         p.style = Paint.Style.FILL
+    }
+
+    // ---------------------------------------------------------- drawn face
+
+    private fun drawDrawnFace(c: Canvas, cx: Float, ht: Float, hd: Float, female: Boolean) {
+        val fw = hd * (if (female) 0.425f else 0.455f)
+        val faceTop = ht + hd * 0.05f
+        val chinY = ht + hd * 0.99f
+        val cheekY = ht + hd * 0.50f
+        val eyeY = ht + hd * 0.53f
+        val browY = eyeY - hd * 0.145f
+        val noseY = ht + hd * 0.695f
+        val mouthY = ht + hd * 0.805f
+        val eyeDX = hd * 0.175f
+        val sk = skin
+
+        p.style = Paint.Style.FILL
+
+        // ears
+        p.color = darken(sk, 0.93f)
+        for (sgn in intArrayOf(-1, 1)) {
+            c.drawOval(
+                cx + sgn * fw - hd * 0.035f, eyeY - hd * 0.02f,
+                cx + sgn * fw + hd * 0.035f, eyeY + hd * 0.13f, p
+            )
+        }
+
+        // face
+        p.color = sk
+        pa.reset()
+        pa.moveTo(cx - fw, cheekY)
+        pa.quadTo(cx - fw * 1.02f, faceTop, cx, faceTop)
+        pa.quadTo(cx + fw * 1.02f, faceTop, cx + fw, cheekY)
+        if (female) {
+            pa.quadTo(cx + fw * 0.95f, ht + hd * 0.80f, cx, chinY)
+            pa.quadTo(cx - fw * 0.95f, ht + hd * 0.80f, cx - fw, cheekY)
+        } else {
+            pa.quadTo(cx + fw * 1.02f, ht + hd * 0.84f, cx + fw * 0.42f, chinY - hd * 0.02f)
+            pa.quadTo(cx, chinY + hd * 0.03f, cx - fw * 0.42f, chinY - hd * 0.02f)
+            pa.quadTo(cx - fw * 1.02f, ht + hd * 0.84f, cx - fw, cheekY)
+        }
+        pa.close()
+        c.drawPath(pa, p)
+
+        c.save()
+        c.clipPath(pa)
+
+        // soft jaw shade
+        p.color = withAlpha(darken(sk, 0.88f), 110)
+        c.drawOval(cx - fw * 1.4f, ht + hd * 0.86f, cx + fw * 1.4f, ht + hd * 1.30f, p)
+
+        // blush
+        if (female) {
+            p.color = Color.argb(60, 228, 120, 130)
+            c.drawCircle(cx - hd * 0.275f, ht + hd * 0.66f, hd * 0.085f, p)
+            c.drawCircle(cx + hd * 0.275f, ht + hd * 0.66f, hd * 0.085f, p)
+        }
+        c.restore()
+
+        // eyebrows
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = hd * (if (female) 0.021f else 0.032f)
+        p.color = if (female) 0xFF3A2A22.toInt() else 0xFF2A1E18.toInt()
+        for (sgn in intArrayOf(-1, 1)) {
+            pa.reset()
+            pa.moveTo(cx + sgn * (eyeDX - hd * 0.085f), browY + hd * 0.022f)
+            pa.quadTo(
+                cx + sgn * eyeDX, browY - hd * (if (female) 0.030f else 0.018f),
+                cx + sgn * (eyeDX + hd * 0.085f), browY + hd * 0.012f
+            )
+            c.drawPath(pa, p)
+        }
+        p.style = Paint.Style.FILL
+
+        val open = (1f - blink.coerceIn(0f, 1f)).coerceAtLeast(0.05f)
+        drawEye(c, cx - eyeDX, eyeY, hd, female, open, -1)
+        drawEye(c, cx + eyeDX, eyeY, hd, female, open, 1)
+
+        // nose
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = hd * 0.016f
+        p.color = withAlpha(darken(sk, 0.78f), 170)
+        pa.reset()
+        pa.moveTo(cx - hd * 0.018f, noseY - hd * 0.055f)
+        pa.quadTo(cx - hd * 0.040f, noseY, cx + hd * 0.012f, noseY)
+        c.drawPath(pa, p)
+        p.style = Paint.Style.FILL
+
+        drawLips(c, cx, mouthY, hd, female)
+
+        drawHairCrown(c, cx, ht, hd, female)
+    }
+
+    private fun drawEye(
+        c: Canvas, ex: Float, ey: Float, hd: Float,
+        female: Boolean, open: Float, sgn: Int
+    ) {
+        val w = hd * (if (female) 0.090f else 0.082f)
+        val h = hd * (if (female) 0.062f else 0.052f)
+
+        c.save()
+        c.scale(1f, open, ex, ey)
+
+        p.style = Paint.Style.FILL
+        p.color = 0xFFFCFBFA.toInt()
+        pa.reset()
+        pa.moveTo(ex - w, ey + h * 0.10f)
+        pa.quadTo(ex - w * 0.15f, ey - h * 1.45f, ex + w, ey - h * 0.10f)
+        pa.quadTo(ex + w * 0.10f, ey + h * 1.15f, ex - w, ey + h * 0.10f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        c.save()
+        c.clipPath(pa)
+        p.color = 0xFF4A2E1C.toInt()
+        c.drawCircle(ex, ey - h * 0.12f, w * 0.56f, p)
+        p.color = 0xFF1A120D.toInt()
+        c.drawCircle(ex, ey - h * 0.12f, w * 0.27f, p)
+        p.color = 0xFFFFFFFF.toInt()
+        c.drawCircle(ex + w * 0.20f, ey - h * 0.52f, w * 0.17f, p)
+        c.drawCircle(ex - w * 0.26f, ey + h * 0.18f, w * 0.09f, p)
+        c.restore()
+
+        // upper lash line
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = hd * (if (female) 0.024f else 0.016f)
+        p.color = 0xFF1C1310.toInt()
+        pa.reset()
+        pa.moveTo(ex - w, ey + h * 0.06f)
+        pa.quadTo(ex - w * 0.15f, ey - h * 1.55f, ex + w, ey - h * 0.14f)
+        c.drawPath(pa, p)
+
+        if (female) {
+            p.strokeWidth = hd * 0.014f
+            for (k in 0..2) {
+                val t = 0.70f + k * 0.12f
+                val lx = ex - w + 2f * w * t
+                val ly = ey - h * (1.0f - 0.25f * k)
+                c.drawLine(lx, ly, lx + sgn * w * 0.30f, ly - h * 0.55f, p)
+            }
+            p.strokeWidth = hd * 0.010f
+            p.color = withAlpha(0xFF2A1D18.toInt(), 150)
+            pa.reset()
+            pa.moveTo(ex - w * 0.75f, ey + h * 0.62f)
+            pa.quadTo(ex, ey + h * 1.05f, ex + w * 0.80f, ey + h * 0.38f)
+            c.drawPath(pa, p)
+        }
+
+        p.style = Paint.Style.FILL
+        c.restore()
+    }
+
+    private fun drawLips(c: Canvas, cx: Float, my: Float, hd: Float, female: Boolean) {
+        val lw = hd * (if (female) 0.105f else 0.115f)
+        val openPx = mouth * hd * 0.085f
+        val lipCol = if (female) 0xFFCE5E70.toInt() else darken(skin, 0.74f)
+
+        p.style = Paint.Style.FILL
+
+        // mouth interior
+        if (openPx > 0.6f) {
+            p.color = 0xFF3A171C.toInt()
+            pa.reset()
+            pa.moveTo(cx - lw * 0.86f, my)
+            pa.quadTo(cx, my - hd * 0.012f, cx + lw * 0.86f, my)
+            pa.quadTo(cx, my + openPx * 1.25f, cx - lw * 0.86f, my)
+            pa.close()
+            c.drawPath(pa, p)
+            // teeth
+            p.color = 0xFFF6F1EC.toInt()
+            pa.reset()
+            pa.moveTo(cx - lw * 0.70f, my + hd * 0.002f)
+            pa.quadTo(cx, my - hd * 0.006f, cx + lw * 0.70f, my + hd * 0.002f)
+            pa.quadTo(cx, my + openPx * 0.38f, cx - lw * 0.70f, my + hd * 0.002f)
+            pa.close()
+            c.drawPath(pa, p)
+        }
+
+        // upper lip
+        p.color = lipCol
+        pa.reset()
+        pa.moveTo(cx - lw, my)
+        pa.quadTo(cx - lw * 0.55f, my - hd * 0.042f, cx - hd * 0.012f, my - hd * 0.012f)
+        pa.quadTo(cx, my - hd * 0.028f, cx + hd * 0.012f, my - hd * 0.012f)
+        pa.quadTo(cx + lw * 0.55f, my - hd * 0.042f, cx + lw, my)
+        pa.quadTo(cx, my + hd * 0.006f, cx - lw, my)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // lower lip
+        pa.reset()
+        pa.moveTo(cx - lw * 0.92f, my + openPx)
+        pa.quadTo(cx, my + openPx + hd * 0.062f, cx + lw * 0.92f, my + openPx)
+        pa.quadTo(cx, my + openPx - hd * 0.012f, cx - lw * 0.92f, my + openPx)
+        pa.close()
+        c.drawPath(pa, p)
+
+        if (female) {
+            p.color = withAlpha(0xFFFFFFFF.toInt(), 90)
+            c.drawOval(
+                cx - lw * 0.30f, my + openPx + hd * 0.012f,
+                cx + lw * 0.22f, my + openPx + hd * 0.032f, p
+            )
+        }
+    }
+
+    private fun drawHairCrown(c: Canvas, cx: Float, ht: Float, hd: Float, female: Boolean) {
+        p.style = Paint.Style.FILL
+        p.color = hairDark
+        pa.reset()
+        if (female) {
+            pa.moveTo(cx - hd * 0.50f, ht + hd * 0.46f)
+            pa.quadTo(cx - hd * 0.54f, ht - hd * 0.08f, cx, ht - hd * 0.07f)
+            pa.quadTo(cx + hd * 0.54f, ht - hd * 0.08f, cx + hd * 0.50f, ht + hd * 0.46f)
+            pa.quadTo(cx + hd * 0.44f, ht + hd * 0.16f, cx + hd * 0.08f, ht + hd * 0.19f)
+            pa.quadTo(cx - hd * 0.06f, ht + hd * 0.10f, cx - hd * 0.20f, ht + hd * 0.22f)
+            pa.quadTo(cx - hd * 0.40f, ht + hd * 0.26f, cx - hd * 0.50f, ht + hd * 0.46f)
+        } else {
+            pa.moveTo(cx - hd * 0.48f, ht + hd * 0.42f)
+            pa.quadTo(cx - hd * 0.50f, ht - hd * 0.02f, cx, ht - hd * 0.015f)
+            pa.quadTo(cx + hd * 0.50f, ht - hd * 0.02f, cx + hd * 0.48f, ht + hd * 0.42f)
+            pa.quadTo(cx + hd * 0.42f, ht + hd * 0.18f, cx + hd * 0.06f, ht + hd * 0.23f)
+            pa.quadTo(cx - hd * 0.24f, ht + hd * 0.27f, cx - hd * 0.48f, ht + hd * 0.42f)
+        }
+        pa.close()
+        c.drawPath(pa, p)
+
+        p.color = withAlpha(hairLight, 110)
+        pa.reset()
+        pa.moveTo(cx - hd * 0.34f, ht + hd * 0.06f)
+        pa.quadTo(cx - hd * 0.12f, ht - hd * 0.03f, cx + hd * 0.10f, ht + hd * 0.02f)
+        pa.quadTo(cx - hd * 0.10f, ht + hd * 0.08f, cx - hd * 0.34f, ht + hd * 0.06f)
+        pa.close()
+        c.drawPath(pa, p)
     }
 
     // ---------------------------------------------------------------- arms

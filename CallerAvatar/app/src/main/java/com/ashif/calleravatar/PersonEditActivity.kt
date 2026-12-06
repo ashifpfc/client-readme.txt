@@ -4,7 +4,9 @@ import android.net.Uri
 import android.os.Bundle
 import android.widget.Button
 import android.widget.EditText
+import android.widget.ArrayAdapter
 import android.widget.RadioButton
+import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,6 +23,8 @@ class PersonEditActivity : AppCompatActivity() {
     private lateinit var etAppName: EditText
     private lateinit var rbMale: RadioButton
     private lateinit var rbFemale: RadioButton
+    private lateinit var rbDrawn: RadioButton
+    private lateinit var rbPhoto: RadioButton
 
     private val pickPhoto = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -32,6 +36,8 @@ class PersonEditActivity : AppCompatActivity() {
             return@registerForActivityResult
         }
         person.photo = name
+        person.face = 0
+        rbPhoto.isChecked = true
         refreshPreview()
     }
 
@@ -51,12 +57,31 @@ class PersonEditActivity : AppCompatActivity() {
         etAppName = findViewById(R.id.etAppName)
         rbMale = findViewById(R.id.rbMale)
         rbFemale = findViewById(R.id.rbFemale)
+        rbDrawn = findViewById(R.id.rbDrawn)
+        rbPhoto = findViewById(R.id.rbPhoto)
         preview = findViewById(R.id.avPreview)
 
         etName.setText(person.name)
         etNumbers.setText(person.numbers)
         etAppName.setText(person.appName)
         if (person.style == 1) rbFemale.isChecked = true else rbMale.isChecked = true
+        if (person.face == 0) rbPhoto.isChecked = true else rbDrawn.isChecked = true
+
+        val spTone = findViewById<Spinner>(R.id.spTone)
+        spTone.adapter = ArrayAdapter(
+            this, android.R.layout.simple_spinner_dropdown_item, Prefs.TONE_NAMES
+        )
+        spTone.setSelection(if (person.tone in Prefs.TONES.indices) person.tone else 1)
+        spTone.setOnItemSelectedListener(object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                pv: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, id: Long
+            ) {
+                person.tone = pos
+                refreshPreview()
+            }
+
+            override fun onNothingSelected(pv: android.widget.AdapterView<*>?) {}
+        })
 
         preview.charH = Util.dp(this, 185f)
         preview.standStill = true
@@ -66,6 +91,11 @@ class PersonEditActivity : AppCompatActivity() {
 
         findViewById<android.widget.RadioGroup>(R.id.rgStyle).setOnCheckedChangeListener { _, _ ->
             person.style = if (rbFemale.isChecked) 1 else 0
+            refreshPreview()
+        }
+
+        findViewById<android.widget.RadioGroup>(R.id.rgFace).setOnCheckedChangeListener { _, _ ->
+            person.face = if (rbPhoto.isChecked) 0 else 1
             refreshPreview()
         }
 
@@ -94,6 +124,7 @@ class PersonEditActivity : AppCompatActivity() {
             person.numbers = etNumbers.text.toString().trim()
             person.appName = etAppName.text.toString().trim()
             person.style = if (rbFemale.isChecked) 1 else 0
+            person.face = if (rbPhoto.isChecked) 0 else 1
             if (person.name.isEmpty()) {
                 Toast.makeText(this, "Please type a name", Toast.LENGTH_SHORT).show()
             } else {
@@ -137,6 +168,8 @@ class PersonEditActivity : AppCompatActivity() {
         preview.eyeLine = person.eyeLine
         preview.mouthLine = person.mouthLine
         preview.style = person.style
+        preview.faceMode = person.face
+        preview.tone = person.tone
         preview.refreshSkin()
         preview.invalidate()
     }

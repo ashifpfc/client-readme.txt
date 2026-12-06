@@ -74,12 +74,50 @@
                 android:text="Female" />
         </RadioGroup>
 
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Face" />
+
+        <RadioGroup
+            android:id="@+id/rgFace"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbDrawn"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Drawn face" />
+
+            <RadioButton
+                android:id="@+id/rbPhoto"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:text="Photo face" />
+        </RadioGroup>
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Skin tone (for the drawn face)" />
+
+        <Spinner
+            android:id="@+id/spTone"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp" />
+
         <Button
             android:id="@+id/btnPhoto"
             style="@style/Btn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Choose photo from gallery" />
+            android:text="Choose photo (only for photo face)" />
 
         <TextView
             style="@style/HeadLbl"

@@ -15,7 +15,9 @@ class Person(
     var offY: Float = 0.35f,
     var eyeLine: Float = 0.42f,
     var mouthLine: Float = 0.68f,
-    var style: Int = 0
+    var style: Int = 0,
+    var face: Int = 1,
+    var tone: Int = 1
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -30,6 +32,8 @@ class Person(
         o.put("eyeLine", eyeLine.toDouble())
         o.put("mouthLine", mouthLine.toDouble())
         o.put("style", style)
+        o.put("face", face)
+        o.put("tone", tone)
         return o
     }
 
@@ -48,6 +52,8 @@ class Person(
             p.eyeLine = o.optDouble("eyeLine", 0.42).toFloat()
             p.mouthLine = o.optDouble("mouthLine", 0.68).toFloat()
             p.style = o.optInt("style", 0)
+            p.face = o.optInt("face", 1)
+            p.tone = o.optInt("tone", 1)
             return p
         }
     }
@@ -160,6 +166,11 @@ object Prefs {
         0xFFD6334C.toInt(), 0xFF5B5F97.toInt(), 0xFF4E5A65.toInt()
     )
     val COLOR_NAMES = arrayOf("Blue", "Green", "Orange", "Red", "Purple", "Grey")
+
+    val TONES = intArrayOf(
+        0xFFF4D5BA.toInt(), 0xFFE8BC96.toInt(), 0xFFD09C72.toInt(), 0xFFA5714C.toInt()
+    )
+    val TONE_NAMES = arrayOf("Fair", "Wheatish", "Tan", "Deep")
 
     fun bodyColor(c: Context): Int {
         val i = getInt(c, COLOR, 0)
