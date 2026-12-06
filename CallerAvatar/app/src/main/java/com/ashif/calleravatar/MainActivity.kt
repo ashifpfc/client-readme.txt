@@ -126,6 +126,8 @@ class MainActivity : AppCompatActivity() {
         val s = findViewById<Slider>(id)
         val lb = findViewById<TextView>(labelId)
         var v = Prefs.getInt(this, key, def).toFloat()
+        val step = if (s.stepSize > 0f) s.stepSize else 1f
+        v = s.valueFrom + Math.round((v - s.valueFrom) / step) * step
         if (v < s.valueFrom) v = s.valueFrom
         if (v > s.valueTo) v = s.valueTo
         s.value = v
