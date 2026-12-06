@@ -103,7 +103,7 @@
             style="@style/RowLbl"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Normal phone calls are always shown." />
+            android:text="Normal phone calls are always shown - both incoming and outgoing." />
 
         <TextView
             style="@style/HeadLbl"

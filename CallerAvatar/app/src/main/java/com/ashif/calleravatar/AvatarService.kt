@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.CallLog
 import android.provider.ContactsContract
 import android.speech.tts.TextToSpeech
 import android.telephony.TelephonyManager
@@ -43,6 +44,7 @@ class AvatarService : Service() {
     private var tts: TextToSpeech? = null
     private var appKey: String? = null
     private var lastState = TelephonyManager.EXTRA_STATE_IDLE
+    private var callActive = false
 
     private val phoneRx = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
@@ -58,9 +60,14 @@ class AvatarService : Service() {
                     onRinging(num)
                 }
                 TelephonyManager.EXTRA_STATE_OFFHOOK -> {
-                    if (lastState == TelephonyManager.EXTRA_STATE_RINGING) overlay.setTalking(true)
+                    if (lastState == TelephonyManager.EXTRA_STATE_RINGING) {
+                        overlay.setTalking(true)
+                    } else if (lastState != TelephonyManager.EXTRA_STATE_OFFHOOK) {
+                        onOutgoing()
+                    }
                 }
                 TelephonyManager.EXTRA_STATE_IDLE -> {
+                    callActive = false
                     if (!overlay.positionMode()) overlay.hide()
                 }
             }
@@ -118,7 +125,51 @@ class AvatarService : Service() {
         return START_STICKY
     }
 
+    private fun onOutgoing() {
+        callActive = true
+        overlay.setPositionMode(false)
+        overlay.show(null, "Calling...", true)
+        main.postDelayed({ resolveOutgoing() }, 900)
+        main.postDelayed({ resolveOutgoing() }, 2400)
+    }
+
+    private fun resolveOutgoing() {
+        if (!callActive) return
+        val number = lastDialledNumber() ?: return
+        val p = Store.byNumber(this, number)
+        val label = when {
+            p != null && p.name.isNotBlank() -> p.name
+            else -> contactName(number) ?: number
+        }
+        overlay.show(p, label, true)
+    }
+
+    private fun lastDialledNumber(): String? {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_CALL_LOG)
+            != PackageManager.PERMISSION_GRANTED
+        ) return null
+        return try {
+            contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.TYPE, CallLog.Calls.DATE),
+                null, null,
+                CallLog.Calls.DATE + " DESC LIMIT 1"
+            )?.use { cur ->
+                if (!cur.moveToFirst()) return null
+                val num = cur.getString(0)
+                val type = cur.getInt(1)
+                val date = cur.getLong(2)
+                if (type != CallLog.Calls.OUTGOING_TYPE) return null
+                if (System.currentTimeMillis() - date > 120000) return null
+                if (num.isNullOrBlank()) null else num
+            }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun onRinging(number: String?) {
+        callActive = true
         val p = Store.byNumber(this, number)
         val label = when {
             p != null && p.name.isNotBlank() -> p.name
