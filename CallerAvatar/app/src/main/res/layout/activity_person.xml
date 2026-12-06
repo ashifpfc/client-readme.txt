@@ -1,0 +1,186 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Name (shown on screen)" />
+
+        <EditText
+            android:id="@+id/etName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="e.g. Ayaan"
+            android:inputType="textPersonName" />
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Phone numbers (comma separated)" />
+
+        <EditText
+            android:id="@+id/etNumbers"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="+971500000000, 0522222222"
+            android:inputType="phone" />
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Name as it appears in WhatsApp / IMO (optional)" />
+
+        <EditText
+            android:id="@+id/etAppName"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:hint="Leave empty to use the name above"
+            android:inputType="text" />
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Body type" />
+
+        <RadioGroup
+            android:id="@+id/rgStyle"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal">
+
+            <RadioButton
+                android:id="@+id/rbMale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Male" />
+
+            <RadioButton
+                android:id="@+id/rbFemale"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="24dp"
+                android:text="Female" />
+        </RadioGroup>
+
+        <Button
+            android:id="@+id/btnPhoto"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Choose photo from gallery" />
+
+        <TextView
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="PREVIEW" />
+
+        <com.ashif.calleravatar.AvatarView
+            android:id="@+id/avPreview"
+            android:layout_width="match_parent"
+            android:layout_height="250dp"
+            android:background="#14000000" />
+
+        <TextView
+            android:id="@+id/lbZoom"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sZoom"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="80"
+            android:valueTo="300" />
+
+        <TextView
+            android:id="@+id/lbX"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sX"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="100" />
+
+        <TextView
+            android:id="@+id/lbY"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sY"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="100" />
+
+        <TextView
+            android:id="@+id/lbEye"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sEye"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="15"
+            android:valueTo="70" />
+
+        <TextView
+            android:id="@+id/lbMouth"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sMouth"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="40"
+            android:valueTo="90" />
+
+        <Button
+            android:id="@+id/btnSave"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="16dp"
+            android:text="Save" />
+
+        <Button
+            android:id="@+id/btnDelete"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Delete this person" />
+    </LinearLayout>
+</ScrollView>

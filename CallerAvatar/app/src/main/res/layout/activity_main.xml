@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:fillViewport="true">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:orientation="vertical"
+        android:padding="16dp">
+
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Caller Avatar"
+            android:textSize="24sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/tvVersion"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="12dp"
+            android:text="v1.0.0"
+            android:textSize="13sp" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swMaster"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:paddingVertical="8dp"
+            android:text="Avatar ON"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <TextView
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="PERMISSIONS" />
+
+        <TextView
+            android:id="@+id/tvPermOverlay"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/btnPermOverlay"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow display over other apps" />
+
+        <TextView
+            android:id="@+id/tvPermPhone"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/btnPermPhone"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow phone and contacts" />
+
+        <TextView
+            android:id="@+id/tvPermNotif"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <Button
+            android:id="@+id/btnPermNotif"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Allow notification access" />
+
+        <TextView
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="WHICH CALLS" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swWa"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="WhatsApp calls" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swImo"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="IMO calls" />
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Normal phone calls are always shown." />
+
+        <TextView
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="LOOK AND POSITION" />
+
+        <TextView
+            android:id="@+id/lbSize"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sSize"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="2"
+            android:valueFrom="70"
+            android:valueTo="260" />
+
+        <TextView
+            android:id="@+id/lbSpeed"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sSpeed"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="140" />
+
+        <TextView
+            android:id="@+id/lbBottom"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sBottom"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="85" />
+
+        <TextView
+            android:id="@+id/lbLeft"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sLeft"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="0"
+            android:valueTo="80" />
+
+        <TextView
+            android:id="@+id/lbWidth"
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content" />
+
+        <com.google.android.material.slider.Slider
+            android:id="@+id/sWidth"
+            style="@style/Sl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:stepSize="1"
+            android:valueFrom="25"
+            android:valueTo="100" />
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Dress colour" />
+
+        <Spinner
+            android:id="@+id/spColor"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginBottom="8dp" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swBubble"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Show name bubble" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swSpeak"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Speak caller name out loud" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swPos"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Position mode (drag avatar on screen)" />
+
+        <Button
+            android:id="@+id/btnTest"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Test avatar for 20 seconds" />
+
+        <TextView
+            style="@style/HeadLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="PEOPLE" />
+
+        <LinearLayout
+            android:id="@+id/llPeople"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
+
+        <Button
+            android:id="@+id/btnAdd"
+            style="@style/Btn"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:text="+ Add person" />
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="20dp"
+            android:text="Note: the avatar is drawn over the call screen and does not block the answer or reject buttons. Mouth movement follows a natural speaking rhythm; it is not linked to the real call audio." />
+
+    </LinearLayout>
+</ScrollView>

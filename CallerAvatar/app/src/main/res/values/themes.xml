@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.CallerAvatar" parent="Theme.MaterialComponents.DayNight.NoActionBar">
+        <item name="colorPrimary">#2F6FED</item>
+        <item name="colorOnPrimary">#FFFFFF</item>
+        <item name="colorSecondary">#2F6FED</item>
+        <item name="colorAccent">#2F6FED</item>
+    </style>
+</resources>
