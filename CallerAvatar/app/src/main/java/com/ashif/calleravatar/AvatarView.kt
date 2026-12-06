@@ -14,6 +14,7 @@ import kotlin.math.abs
 import kotlin.math.cos
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 import kotlin.random.Random
 
 class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = null) :
@@ -63,8 +64,13 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
     private val p = Paint(Paint.ANTI_ALIAS_FLAG)
     private val tp = Paint(Paint.ANTI_ALIAS_FLAG)
     private val clip = Path()
+    private val pa = Path()
     private val srcR = Rect()
     private val dstR = RectF()
+
+    private val hairDark = 0xFF241B18.toInt()
+    private val hairLight = 0xFF4A362F.toInt()
+    private val shoeDark = 0xFF23262C.toInt()
 
     init {
         setWillNotDraw(false)
@@ -113,6 +119,8 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         skin = sampleSkin()
     }
 
+    // ---------------------------------------------------------------- frame
+
     override fun onDraw(canvas: Canvas) {
         val now = System.currentTimeMillis()
         var dt = if (last == 0L) 0.016f else (now - last) / 1000f
@@ -120,7 +128,7 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         if (dt > 0.1f) dt = 0.1f
 
         val H = charH
-        val halfW = H * 0.28f
+        val halfW = H * 0.30f
         if (x < 0f) x = if (standStill) width / 2f else halfW + 1f
 
         if (standStill) {
@@ -188,17 +196,29 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             if (blink < 0f) blink = 0f
         }
 
-        val bob = if (standStill) 0f else (abs(sin(phase)).toFloat() * H * 0.018f)
+        val bob = if (standStill) 0f else (abs(sin(phase)).toFloat() * H * 0.016f)
         val ground = height.toFloat() - H * 0.02f
         val top = ground - H - bob
         val cx = x
+        val female = style == 1
+
+        drawShadow(canvas, cx, ground, H, bob)
 
         canvas.save()
         if (dir < 0 && !standStill) canvas.scale(-1f, 1f, cx, 0f)
-        if (style == 1) drawHair(canvas, cx, top, H)
-        if (style == 1) drawBodyFemale(canvas, cx, top, ground, H)
-        else drawBody(canvas, cx, top, ground, H)
-        drawHead(canvas, cx, top, H)
+
+        if (female) {
+            drawHairBack(canvas, cx, top, H)
+            drawFemale(canvas, cx, top, ground, H)
+        } else {
+            drawMale(canvas, cx, top, ground, H)
+        }
+        drawHead(canvas, cx, top, H, female)
+        if (female) {
+            drawHairFront(canvas, cx, top, H)
+            drawEarrings(canvas, cx, top, H)
+        }
+        drawArms(canvas, cx, top, H, female)
         canvas.restore()
 
         if (showBubble && !label.isNullOrBlank()) drawBubble(canvas, cx, top, H)
@@ -206,64 +226,342 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         postInvalidateOnAnimation()
     }
 
-    private fun drawBody(canvas: Canvas, cx: Float, top: Float, ground: Float, H: Float) {
-        val hd = H * 0.40f
-        val shoulderY = top + hd * 0.94f
-        val hipY = top + H * 0.68f
-        val torsoW = hd * 0.86f
-        val swing = sin(phase).toFloat()
+    // ------------------------------------------------------------- helpers
 
-        p.style = Paint.Style.STROKE
-        p.strokeCap = Paint.Cap.ROUND
-        p.color = darken(bodyColor, 0.72f)
-
-        // legs
-        val legLen = ground - hipY
-        p.strokeWidth = H * 0.055f
-        for (s in intArrayOf(1, -1)) {
-            val a = (swing * 0.38f) * s
-            val hx = cx + s * H * 0.05f
-            val fx = hx + sin(a.toDouble()).toFloat() * legLen
-            val fy = hipY + cos(a.toDouble()).toFloat() * legLen
-            canvas.drawLine(hx, hipY, fx, fy, p)
-            p.style = Paint.Style.FILL
-            canvas.drawOval(fx - H * 0.045f, fy - H * 0.02f, fx + H * 0.045f, fy + H * 0.022f, p)
-            p.style = Paint.Style.STROKE
+    private fun capsule(c: Canvas, x1: Float, y1: Float, x2: Float, y2: Float, r1: Float, r2: Float) {
+        val dx = x2 - x1
+        val dy = y2 - y1
+        val len = sqrt(dx * dx + dy * dy)
+        if (len < 0.01f) {
+            c.drawCircle(x1, y1, if (r1 > r2) r1 else r2, p)
+            return
         }
-
-        // torso
-        p.style = Paint.Style.FILL
-        p.color = bodyColor
-        dstR.set(cx - torsoW / 2f, shoulderY - H * 0.015f, cx + torsoW / 2f, hipY + H * 0.01f)
-        canvas.drawRoundRect(dstR, H * 0.06f, H * 0.06f, p)
-
-        // collar
-        p.color = darken(bodyColor, 0.78f)
-        dstR.set(cx - torsoW * 0.22f, shoulderY - H * 0.02f, cx + torsoW * 0.22f, shoulderY + H * 0.045f)
-        canvas.drawRoundRect(dstR, H * 0.02f, H * 0.02f, p)
-
-        drawArms(canvas, cx, shoulderY, torsoW, H, swing, false)
+        val nx = -dy / len
+        val ny = dx / len
+        pa.reset()
+        pa.moveTo(x1 + nx * r1, y1 + ny * r1)
+        pa.lineTo(x2 + nx * r2, y2 + ny * r2)
+        pa.lineTo(x2 - nx * r2, y2 - ny * r2)
+        pa.lineTo(x1 - nx * r1, y1 - ny * r1)
+        pa.close()
+        c.drawPath(pa, p)
+        c.drawCircle(x1, y1, r1, p)
+        c.drawCircle(x2, y2, r2, p)
     }
 
-    private fun drawHead(canvas: Canvas, cx: Float, top: Float, H: Float) {
-        val hd = H * 0.40f
+    private fun drawShadow(c: Canvas, cx: Float, ground: Float, H: Float, bob: Float) {
+        p.style = Paint.Style.FILL
+        val shrink = 1f - (bob / (H * 0.016f + 0.001f)) * 0.12f
+        p.color = Color.argb(46, 0, 0, 0)
+        c.drawOval(
+            cx - H * 0.15f * shrink, ground - H * 0.018f,
+            cx + H * 0.15f * shrink, ground + H * 0.018f, p
+        )
+    }
+
+    private fun legPair(
+        c: Canvas, cx: Float, hipY: Float, ground: Float, H: Float,
+        spread: Float, rTop: Float, rBot: Float, legColor: Int, shoeW: Float
+    ) {
+        val legLen = ground - hipY
+        val thigh = legLen * 0.52f
+        val shin = legLen * 0.48f
+        for (sgn in intArrayOf(-1, 1)) {
+            val fwd = sin(phase + if (sgn == 1) 0.0 else Math.PI).toFloat()
+            val a1 = fwd * 0.36f
+            val bendK = (if (fwd < 0f) -fwd else 0f) * 0.55f
+            val a2 = a1 - bendK
+            val hx = cx + sgn * spread
+            val kx = hx + sin(a1.toDouble()).toFloat() * thigh
+            val ky = hipY + cos(a1.toDouble()).toFloat() * thigh
+            val ax = kx + sin(a2.toDouble()).toFloat() * shin
+            val ay = ky + cos(a2.toDouble()).toFloat() * shin
+
+            p.style = Paint.Style.FILL
+            p.color = legColor
+            capsule(c, hx, hipY, kx, ky, rTop, rTop * 0.86f)
+            capsule(c, kx, ky, ax, ay, rTop * 0.86f, rBot)
+
+            // shoe
+            p.color = shoeDark
+            pa.reset()
+            pa.addRoundRect(
+                ax - shoeW * 0.38f, ay - H * 0.012f,
+                ax + shoeW * 0.72f, ay + H * 0.022f,
+                H * 0.014f, H * 0.014f, Path.Direction.CW
+            )
+            c.drawPath(pa, p)
+        }
+    }
+
+    // ---------------------------------------------------------------- male
+
+    private fun drawMale(c: Canvas, cx: Float, top: Float, ground: Float, H: Float) {
+        val shoulderY = top + H * 0.455f
+        val waistY = top + H * 0.645f
+        val hipY = top + H * 0.700f
+        val sh = H * 0.190f
+        val wh = H * 0.150f
+        val hh = H * 0.158f
+
+        // trousers
+        legPair(
+            c, cx, hipY, ground, H, H * 0.072f, H * 0.062f, H * 0.044f,
+            darken(bodyColor, 0.42f), H * 0.085f
+        )
+
+        // hips / belt area
+        p.style = Paint.Style.FILL
+        p.color = darken(bodyColor, 0.42f)
+        dstR.set(cx - hh, waistY + H * 0.005f, cx + hh, hipY + H * 0.02f)
+        c.drawRoundRect(dstR, H * 0.03f, H * 0.03f, p)
+
+        // shirt
+        p.color = bodyColor
+        pa.reset()
+        pa.moveTo(cx - sh, shoulderY + H * 0.025f)
+        pa.quadTo(cx - sh * 0.55f, shoulderY - H * 0.022f, cx, shoulderY - H * 0.026f)
+        pa.quadTo(cx + sh * 0.55f, shoulderY - H * 0.022f, cx + sh, shoulderY + H * 0.025f)
+        pa.quadTo(cx + wh * 1.12f, waistY - H * 0.07f, cx + wh, waistY + H * 0.012f)
+        pa.lineTo(cx - wh, waistY + H * 0.012f)
+        pa.quadTo(cx - wh * 1.12f, waistY - H * 0.07f, cx - sh, shoulderY + H * 0.025f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // side shading
+        p.color = darken(bodyColor, 0.88f)
+        pa.reset()
+        pa.moveTo(cx + sh * 0.52f, shoulderY - H * 0.012f)
+        pa.quadTo(cx + sh, shoulderY + H * 0.03f, cx + wh, waistY + H * 0.012f)
+        pa.lineTo(cx + wh * 0.46f, waistY + H * 0.012f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // belt
+        p.color = 0xFF2A2E34.toInt()
+        dstR.set(cx - wh * 1.02f, waistY - H * 0.004f, cx + wh * 1.02f, waistY + H * 0.026f)
+        c.drawRoundRect(dstR, H * 0.008f, H * 0.008f, p)
+        p.color = 0xFFC9A227.toInt()
+        dstR.set(cx - H * 0.018f, waistY - H * 0.002f, cx + H * 0.018f, waistY + H * 0.024f)
+        c.drawRoundRect(dstR, H * 0.005f, H * 0.005f, p)
+
+        // button placket
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = H * 0.007f
+        p.color = darken(bodyColor, 0.74f)
+        c.drawLine(cx, shoulderY + H * 0.05f, cx, waistY - H * 0.004f, p)
+        p.style = Paint.Style.FILL
+
+        // collar
+        p.color = lighten(bodyColor, 0.22f)
+        pa.reset()
+        pa.moveTo(cx - H * 0.055f, shoulderY - H * 0.018f)
+        pa.lineTo(cx, shoulderY + H * 0.055f)
+        pa.lineTo(cx - H * 0.012f, shoulderY - H * 0.026f)
+        pa.close()
+        c.drawPath(pa, p)
+        pa.reset()
+        pa.moveTo(cx + H * 0.055f, shoulderY - H * 0.018f)
+        pa.lineTo(cx, shoulderY + H * 0.055f)
+        pa.lineTo(cx + H * 0.012f, shoulderY - H * 0.026f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // pocket
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = H * 0.006f
+        p.color = darken(bodyColor, 0.8f)
+        dstR.set(
+            cx + wh * 0.30f, shoulderY + H * 0.075f,
+            cx + wh * 0.78f, shoulderY + H * 0.125f
+        )
+        c.drawRoundRect(dstR, H * 0.006f, H * 0.006f, p)
+        p.style = Paint.Style.FILL
+
+        drawNeck(c, cx, top, H, false)
+    }
+
+    // -------------------------------------------------------------- female
+
+    private fun drawFemale(c: Canvas, cx: Float, top: Float, ground: Float, H: Float) {
+        val shoulderY = top + H * 0.450f
+        val waistY = top + H * 0.615f
+        val kurtaB = top + H * 0.840f
+        val sh = H * 0.152f
+        val wh = H * 0.104f
+        val flare = H * 0.212f
+
+        // churidar legs
+        legPair(
+            c, cx, top + H * 0.70f, ground, H, H * 0.048f, H * 0.044f, H * 0.030f,
+            lighten(bodyColor, 0.5f), H * 0.070f
+        )
+
+        // kurta skirt
+        p.style = Paint.Style.FILL
+        p.color = bodyColor
+        pa.reset()
+        pa.moveTo(cx - wh * 1.05f, waistY - H * 0.01f)
+        pa.lineTo(cx + wh * 1.05f, waistY - H * 0.01f)
+        pa.quadTo(cx + flare * 0.80f, waistY + (kurtaB - waistY) * 0.55f, cx + flare, kurtaB)
+        pa.quadTo(cx, kurtaB + H * 0.030f, cx - flare, kurtaB)
+        pa.quadTo(cx - flare * 0.80f, waistY + (kurtaB - waistY) * 0.55f, cx - wh * 1.05f, waistY - H * 0.01f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // hem band
+        p.color = lighten(bodyColor, 0.35f)
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = H * 0.012f
+        pa.reset()
+        pa.moveTo(cx - flare * 0.97f, kurtaB - H * 0.004f)
+        pa.quadTo(cx, kurtaB + H * 0.026f, cx + flare * 0.97f, kurtaB - H * 0.004f)
+        c.drawPath(pa, p)
+        p.style = Paint.Style.FILL
+
+        // bodice
+        p.color = bodyColor
+        pa.reset()
+        pa.moveTo(cx - sh, shoulderY + H * 0.025f)
+        pa.quadTo(cx - sh * 0.55f, shoulderY - H * 0.020f, cx, shoulderY - H * 0.024f)
+        pa.quadTo(cx + sh * 0.55f, shoulderY - H * 0.020f, cx + sh, shoulderY + H * 0.025f)
+        pa.quadTo(cx + wh * 1.30f, waistY - H * 0.085f, cx + wh, waistY)
+        pa.lineTo(cx - wh, waistY)
+        pa.quadTo(cx - wh * 1.30f, waistY - H * 0.085f, cx - sh, shoulderY + H * 0.025f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // side shading
+        p.color = darken(bodyColor, 0.9f)
+        pa.reset()
+        pa.moveTo(cx + sh * 0.50f, shoulderY - H * 0.010f)
+        pa.quadTo(cx + sh, shoulderY + H * 0.03f, cx + wh, waistY)
+        pa.lineTo(cx + wh * 0.42f, waistY)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // neckline
+        p.color = lighten(bodyColor, 0.4f)
+        pa.reset()
+        pa.moveTo(cx - H * 0.045f, shoulderY - H * 0.018f)
+        pa.quadTo(cx, shoulderY + H * 0.055f, cx + H * 0.045f, shoulderY - H * 0.018f)
+        pa.quadTo(cx, shoulderY + H * 0.012f, cx - H * 0.045f, shoulderY - H * 0.018f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        drawNeck(c, cx, top, H, true)
+
+        // dupatta
+        val wave = sin(phase * 1.1).toFloat() * H * 0.022f
+        p.style = Paint.Style.STROKE
+        p.strokeCap = Paint.Cap.ROUND
+        p.strokeWidth = H * 0.034f
+        p.color = withAlpha(lighten(bodyColor, 0.55f), 235)
+        pa.reset()
+        pa.moveTo(cx - sh * 0.88f, shoulderY + H * 0.015f)
+        pa.quadTo(cx - H * 0.01f, waistY - H * 0.045f, cx + wh * 1.02f, waistY + H * 0.02f)
+        c.drawPath(pa, p)
+        p.strokeWidth = H * 0.028f
+        pa.reset()
+        pa.moveTo(cx + wh * 1.02f, waistY + H * 0.02f)
+        pa.quadTo(
+            cx + wh * 1.75f + wave, waistY + H * 0.11f,
+            cx + wh * 1.35f + wave * 1.5f, waistY + H * 0.21f
+        )
+        c.drawPath(pa, p)
+        p.style = Paint.Style.FILL
+    }
+
+    private fun drawNeck(c: Canvas, cx: Float, top: Float, H: Float, female: Boolean) {
+        val hd = headD(H)
+        p.style = Paint.Style.FILL
+        p.color = darken(skin, 0.87f)
+        val w = if (female) hd * 0.115f else hd * 0.145f
+        dstR.set(cx - w, top + hd * 0.86f, cx + w, top + hd * 1.30f)
+        c.drawRoundRect(dstR, w * 0.6f, w * 0.6f, p)
+    }
+
+    // ---------------------------------------------------------------- hair
+
+    private fun drawHairBack(c: Canvas, cx: Float, top: Float, H: Float) {
+        val hd = headD(H)
+        val wave = sin(phase * 0.9).toFloat() * H * 0.012f
+        p.style = Paint.Style.FILL
+        p.color = hairDark
+        pa.reset()
+        pa.moveTo(cx - hd * 0.54f, top + hd * 0.42f)
+        pa.quadTo(cx - hd * 0.62f, top - hd * 0.16f, cx, top - hd * 0.14f)
+        pa.quadTo(cx + hd * 0.62f, top - hd * 0.16f, cx + hd * 0.54f, top + hd * 0.42f)
+        pa.quadTo(cx + hd * 0.74f, top + H * 0.30f, cx + hd * 0.50f + wave, top + H * 0.46f)
+        pa.quadTo(cx, top + H * 0.52f + wave * 0.5f, cx - hd * 0.50f - wave, top + H * 0.46f)
+        pa.quadTo(cx - hd * 0.74f, top + H * 0.30f, cx - hd * 0.54f, top + hd * 0.42f)
+        pa.close()
+        c.drawPath(pa, p)
+
+        // soft highlight
+        p.color = withAlpha(hairLight, 120)
+        pa.reset()
+        pa.moveTo(cx - hd * 0.40f, top + hd * 0.10f)
+        pa.quadTo(cx - hd * 0.52f, top + H * 0.22f, cx - hd * 0.40f + wave, top + H * 0.40f)
+        pa.quadTo(cx - hd * 0.30f, top + H * 0.22f, cx - hd * 0.26f, top + hd * 0.14f)
+        pa.close()
+        c.drawPath(pa, p)
+    }
+
+    private fun drawHairFront(c: Canvas, cx: Float, top: Float, H: Float) {
+        val hd = headD(H)
+        p.style = Paint.Style.FILL
+        p.color = hairDark
+        // left panel
+        pa.reset()
+        pa.moveTo(cx - hd * 0.50f, top + hd * 0.08f)
+        pa.quadTo(cx - hd * 0.30f, top - hd * 0.06f, cx - hd * 0.04f, top + hd * 0.02f)
+        pa.quadTo(cx - hd * 0.26f, top + hd * 0.14f, cx - hd * 0.33f, top + hd * 0.62f)
+        pa.quadTo(cx - hd * 0.46f, top + hd * 0.50f, cx - hd * 0.50f, top + hd * 0.08f)
+        pa.close()
+        c.drawPath(pa, p)
+        // right panel
+        pa.reset()
+        pa.moveTo(cx + hd * 0.50f, top + hd * 0.08f)
+        pa.quadTo(cx + hd * 0.30f, top - hd * 0.06f, cx + hd * 0.04f, top + hd * 0.02f)
+        pa.quadTo(cx + hd * 0.28f, top + hd * 0.16f, cx + hd * 0.36f, top + hd * 0.70f)
+        pa.quadTo(cx + hd * 0.48f, top + hd * 0.52f, cx + hd * 0.50f, top + hd * 0.08f)
+        pa.close()
+        c.drawPath(pa, p)
+    }
+
+    private fun drawEarrings(c: Canvas, cx: Float, top: Float, H: Float) {
+        val hd = headD(H)
+        val y = top + hd * 0.60f
+        val sway = sin(phase * 2.0).toFloat() * hd * 0.015f
+        p.style = Paint.Style.FILL
+        p.color = 0xFFE8C06A.toInt()
+        for (sgn in intArrayOf(-1, 1)) {
+            val ex = cx + sgn * hd * 0.455f
+            c.drawCircle(ex, y, hd * 0.030f, p)
+            c.drawCircle(ex + sway, y + hd * 0.085f, hd * 0.042f, p)
+        }
+    }
+
+    // ---------------------------------------------------------------- head
+
+    private fun headD(H: Float): Float = if (style == 1) H * 0.375f else H * 0.400f
+
+    private fun drawHead(c: Canvas, cx: Float, top: Float, H: Float, female: Boolean) {
+        val hd = headD(H)
         val hl = cx - hd / 2f
         val ht = top
         val hr = hl + hd
         val hb = ht + hd
 
-        // neck
-        p.style = Paint.Style.FILL
-        p.color = darken(skin, 0.86f)
-        canvas.drawRect(cx - hd * 0.13f, hb - hd * 0.1f, cx + hd * 0.13f, hb + hd * 0.18f, p)
-
         clip.reset()
         clip.addOval(hl, ht, hr, hb, Path.Direction.CW)
-        canvas.save()
-        canvas.clipPath(clip)
+        c.save()
+        c.clipPath(clip)
 
         val bmp = head
         val jaw = mouth * hd * 0.11f
+        p.style = Paint.Style.FILL
         if (bmp != null && !bmp.isRecycled) {
             val ss = min(bmp.width, bmp.height) / zoom.coerceAtLeast(0.5f)
             val sl = offX * (bmp.width - ss)
@@ -273,11 +571,11 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
 
             srcR.set(sl.toInt(), st.toInt(), (sl + ss).toInt(), mlS.toInt())
             dstR.set(hl, ht, hr, mlD)
-            canvas.drawBitmap(bmp, srcR, dstR, p)
+            c.drawBitmap(bmp, srcR, dstR, p)
 
             if (jaw > 0.5f) {
                 p.color = 0xFF2B1518.toInt()
-                canvas.drawRoundRect(
+                c.drawRoundRect(
                     hl + hd * 0.29f, mlD - jaw * 0.15f,
                     hr - hd * 0.29f, mlD + jaw,
                     hd * 0.07f, hd * 0.07f, p
@@ -286,17 +584,17 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
 
             srcR.set(sl.toInt(), mlS.toInt(), (sl + ss).toInt(), (st + ss).toInt())
             dstR.set(hl, mlD + jaw, hr, hb + jaw)
-            canvas.drawBitmap(bmp, srcR, dstR, p)
+            c.drawBitmap(bmp, srcR, dstR, p)
         } else {
-            p.color = darken(skin, 1.0f)
-            canvas.drawOval(hl, ht, hr, hb, p)
-            tp.color = Color.WHITE
-            tp.textSize = hd * 0.42f
+            p.color = skin
+            c.drawOval(hl, ht, hr, hb, p)
+            tp.color = Color.argb(200, 255, 255, 255)
+            tp.textSize = hd * 0.40f
             tp.isFakeBoldText = true
-            canvas.drawText(initials, cx, ht + hd * 0.58f, tp)
+            c.drawText(initials, cx, ht + hd * 0.60f, tp)
             if (jaw > 0.5f) {
                 p.color = 0xFF2B1518.toInt()
-                canvas.drawRoundRect(
+                c.drawRoundRect(
                     cx - hd * 0.16f, ht + hd * mouthLine,
                     cx + hd * 0.16f, ht + hd * mouthLine + jaw,
                     hd * 0.06f, hd * 0.06f, p
@@ -308,108 +606,26 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             val a = (blink.coerceIn(0f, 1f) * 255f).toInt()
             val eyY = ht + hd * eyeLine
             p.color = Color.argb(a, Color.red(skin), Color.green(skin), Color.blue(skin))
-            canvas.drawRoundRect(
+            c.drawRoundRect(
                 hl + hd * 0.10f, eyY - hd * 0.06f,
                 hr - hd * 0.10f, eyY + hd * 0.06f,
                 hd * 0.05f, hd * 0.05f, p
             )
             p.color = Color.argb(a, 70, 48, 42)
-            canvas.drawRect(hl + hd * 0.16f, eyY - hd * 0.006f, hr - hd * 0.16f, eyY + hd * 0.01f, p)
+            c.drawRect(hl + hd * 0.16f, eyY - hd * 0.006f, hr - hd * 0.16f, eyY + hd * 0.01f, p)
         }
 
-        canvas.restore()
-    }
+        c.restore()
 
-    private fun drawBubble(canvas: Canvas, cx: Float, top: Float, H: Float) {
-        val txt = label ?: return
-        tp.isFakeBoldText = true
-        tp.textSize = H * 0.135f
-        val tw = tp.measureText(txt)
-        val padH = H * 0.07f
-        val padV = H * 0.05f
-        var bw = tw + padH * 2
-        val bh = tp.textSize + padV * 2
-        if (bw > width - H * 0.1f) bw = width - H * 0.1f
-        var bcx = cx
-        val minC = bw / 2f + H * 0.04f
-        val maxC = width - bw / 2f - H * 0.04f
-        if (maxC > minC) bcx = bcx.coerceIn(minC, maxC)
-        val bb = top - H * 0.07f
-        dstR.set(bcx - bw / 2f, bb - bh, bcx + bw / 2f, bb)
-
-        p.style = Paint.Style.FILL
-        p.color = 0xE6101418.toInt()
-        canvas.drawRoundRect(dstR, bh * 0.45f, bh * 0.45f, p)
-        p.color = 0x33FFFFFF
+        // soft rim so the photo sits on the body nicely
         p.style = Paint.Style.STROKE
-        p.strokeWidth = H * 0.008f
-        canvas.drawRoundRect(dstR, bh * 0.45f, bh * 0.45f, p)
-        p.style = Paint.Style.FILL
-
-        tp.color = Color.WHITE
-        canvas.drawText(txt, bcx, bb - padV - tp.descent() * 0.6f, tp)
-    }
-
-    private fun drawHair(canvas: Canvas, cx: Float, top: Float, H: Float) {
-        val hd = H * 0.40f
-        p.style = Paint.Style.FILL
-        p.color = 0xFF221C1A.toInt()
-        dstR.set(cx - hd * 0.63f, top - hd * 0.07f, cx + hd * 0.63f, top + H * 0.50f)
-        canvas.drawRoundRect(dstR, hd * 0.45f, hd * 0.45f, p)
-        canvas.drawOval(cx - hd * 0.56f, top - hd * 0.10f, cx + hd * 0.56f, top + hd * 0.55f, p)
-    }
-
-    private fun drawBodyFemale(canvas: Canvas, cx: Float, top: Float, ground: Float, H: Float) {
-        val hd = H * 0.40f
-        val shoulderY = top + hd * 0.94f
-        val waistY = top + H * 0.58f
-        val skirtB = top + H * 0.84f
-        val torsoW = hd * 0.74f
-        val swing = sin(phase).toFloat()
-
-        // legs
-        p.style = Paint.Style.STROKE
-        p.strokeCap = Paint.Cap.ROUND
-        p.color = darken(skin, 0.92f)
-        p.strokeWidth = H * 0.042f
-        val legLen = ground - skirtB
-        for (sgn in intArrayOf(1, -1)) {
-            val a = (swing * 0.30f) * sgn
-            val hx = cx + sgn * H * 0.035f
-            val fx = hx + sin(a.toDouble()).toFloat() * legLen
-            val fy = skirtB + cos(a.toDouble()).toFloat() * legLen
-            canvas.drawLine(hx, skirtB, fx, fy, p)
-            p.style = Paint.Style.FILL
-            p.color = darken(bodyColor, 0.6f)
-            canvas.drawOval(fx - H * 0.04f, fy - H * 0.018f, fx + H * 0.04f, fy + H * 0.02f, p)
-            p.color = darken(skin, 0.92f)
-            p.style = Paint.Style.STROKE
-        }
-
-        // skirt / kurta
-        p.style = Paint.Style.FILL
-        p.color = bodyColor
-        clip.reset()
-        clip.moveTo(cx - torsoW * 0.52f, waistY)
-        clip.lineTo(cx + torsoW * 0.52f, waistY)
-        clip.quadTo(cx + torsoW * 0.85f, waistY + (skirtB - waistY) * 0.6f, cx + torsoW * 1.02f, skirtB)
-        clip.lineTo(cx - torsoW * 1.02f, skirtB)
-        clip.quadTo(cx - torsoW * 0.85f, waistY + (skirtB - waistY) * 0.6f, cx - torsoW * 0.52f, waistY)
-        clip.close()
-        canvas.drawPath(clip, p)
-
-        // torso
-        dstR.set(cx - torsoW / 2f, shoulderY - H * 0.015f, cx + torsoW / 2f, waistY + H * 0.01f)
-        canvas.drawRoundRect(dstR, H * 0.055f, H * 0.055f, p)
-
-        // dupatta / collar
-        p.color = darken(bodyColor, 0.76f)
-        dstR.set(cx - torsoW * 0.26f, shoulderY - H * 0.02f, cx + torsoW * 0.26f, shoulderY + H * 0.04f)
-        canvas.drawRoundRect(dstR, H * 0.02f, H * 0.02f, p)
-
-        drawArms(canvas, cx, shoulderY, torsoW, H, swing, true)
+        p.strokeWidth = hd * 0.022f
+        p.color = withAlpha(darken(skin, 0.82f), 90)
+        c.drawOval(hl, ht, hr, hb, p)
         p.style = Paint.Style.FILL
     }
+
+    // ---------------------------------------------------------------- arms
 
     private fun gestureA(): Float = when (gKind) {
         0 -> 2.45f
@@ -435,27 +651,28 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
         else -> 0.10f
     }
 
-    private fun drawArms(
-        canvas: Canvas, cx: Float, shoulderY: Float, torsoW: Float,
-        H: Float, swing: Float, thin: Boolean
-    ) {
-        val armLen = if (thin) H * 0.26f else H * 0.27f
+    private fun drawArms(c: Canvas, cx: Float, top: Float, H: Float, female: Boolean) {
+        val shoulderY = top + H * (if (female) 0.450f else 0.455f)
+        val sh = H * (if (female) 0.152f else 0.190f)
+        val armLen = H * (if (female) 0.265f else 0.275f)
         val upper = armLen * 0.52f
         val fore = armLen * 0.48f
-        val sleeve = darken(bodyColor, if (thin) 0.9f else 0.88f)
+        val rUp = if (female) H * 0.030f else H * 0.036f
+        val rEl = if (female) H * 0.024f else H * 0.029f
+        val rWr = if (female) H * 0.019f else H * 0.023f
         val wob = sin(gOsc).toFloat() * gestureOsc()
 
         for (sgn in intArrayOf(1, -1)) {
             val useG = gW > 0.01f && (gBoth || sgn == gSide)
-            var aOut = -swing * (if (thin) 0.45f else 0.5f)
-            var bend = 0.22f
+            var aOut = -sin(phase).toFloat() * (if (female) 0.42f else 0.48f)
+            var bend = 0.24f
             if (useG) {
                 val ga = gestureA() + wob
                 aOut = aOut * (1f - gW) + ga * gW
                 bend = bend * (1f - gW) + gestureBend() * gW
             }
-            val sx = cx + sgn * (torsoW * 0.5f)
-            val sy = shoulderY + H * 0.02f
+            val sx = cx + sgn * sh * 0.88f
+            val sy = shoulderY + H * 0.03f
             val a1 = (aOut * sgn).toDouble()
             val ex = sx + sin(a1).toFloat() * upper
             val ey = sy + cos(a1).toFloat() * upper
@@ -463,27 +680,79 @@ class AvatarView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? = 
             val hx = ex + sin(a2).toFloat() * fore
             val hy = ey + cos(a2).toFloat() * fore
 
-            p.style = Paint.Style.STROKE
-            p.strokeCap = Paint.Cap.ROUND
-            p.strokeWidth = if (thin) H * 0.034f else H * 0.042f
-            p.color = sleeve
-            canvas.drawLine(sx, sy, ex, ey, p)
-            p.strokeWidth = if (thin) H * 0.028f else H * 0.034f
-            p.color = darken(skin, 0.95f)
-            canvas.drawLine(ex, ey, hx, hy, p)
             p.style = Paint.Style.FILL
+            // sleeve
+            p.color = darken(bodyColor, if (female) 0.94f else 0.92f)
+            capsule(c, sx, sy, ex, ey, rUp, rEl)
+            // cuff
+            p.color = lighten(bodyColor, 0.3f)
+            c.drawCircle(ex, ey, rEl * 0.96f, p)
+            // forearm
+            p.color = darken(skin, 0.96f)
+            capsule(c, ex, ey, hx, hy, rEl * 0.84f, rWr)
+            // hand
             p.color = skin
-            canvas.drawCircle(hx, hy, if (thin) H * 0.026f else H * 0.03f, p)
+            c.drawCircle(hx, hy, rWr * 1.35f, p)
+            if (female) {
+                p.color = 0xFFE8C06A.toInt()
+                c.drawCircle(ex + (hx - ex) * 0.82f, ey + (hy - ey) * 0.82f, rWr * 0.42f, p)
+            }
         }
-        p.style = Paint.Style.FILL
     }
 
-    private fun darken(c: Int, f: Float): Int {
+    // -------------------------------------------------------------- bubble
+
+    private fun drawBubble(c: Canvas, cx: Float, top: Float, H: Float) {
+        val txt = label ?: return
+        tp.isFakeBoldText = true
+        tp.textSize = H * 0.128f
+        val tw = tp.measureText(txt)
+        val padH = H * 0.07f
+        val padV = H * 0.05f
+        var bw = tw + padH * 2
+        val bh = tp.textSize + padV * 2
+        val hairPad = if (style == 1) H * 0.055f else H * 0.02f
+        if (bw > width - H * 0.1f) bw = width - H * 0.1f
+        var bcx = cx
+        val minC = bw / 2f + H * 0.04f
+        val maxC = width - bw / 2f - H * 0.04f
+        if (maxC > minC) bcx = bcx.coerceIn(minC, maxC)
+        val bb = top - H * 0.05f - hairPad
+        dstR.set(bcx - bw / 2f, bb - bh, bcx + bw / 2f, bb)
+
+        p.style = Paint.Style.FILL
+        p.color = 0xE6101418.toInt()
+        c.drawRoundRect(dstR, bh * 0.45f, bh * 0.45f, p)
+        p.color = 0x33FFFFFF
+        p.style = Paint.Style.STROKE
+        p.strokeWidth = H * 0.008f
+        c.drawRoundRect(dstR, bh * 0.45f, bh * 0.45f, p)
+        p.style = Paint.Style.FILL
+
+        tp.color = Color.WHITE
+        c.drawText(txt, bcx, bb - padV - tp.descent() * 0.6f, tp)
+    }
+
+    // --------------------------------------------------------------- colour
+
+    private fun darken(col: Int, f: Float): Int {
         return Color.argb(
-            Color.alpha(c),
-            (Color.red(c) * f).toInt().coerceIn(0, 255),
-            (Color.green(c) * f).toInt().coerceIn(0, 255),
-            (Color.blue(c) * f).toInt().coerceIn(0, 255)
+            Color.alpha(col),
+            (Color.red(col) * f).toInt().coerceIn(0, 255),
+            (Color.green(col) * f).toInt().coerceIn(0, 255),
+            (Color.blue(col) * f).toInt().coerceIn(0, 255)
         )
     }
+
+    private fun lighten(col: Int, f: Float): Int {
+        return Color.argb(
+            Color.alpha(col),
+            (Color.red(col) + (255 - Color.red(col)) * f).toInt().coerceIn(0, 255),
+            (Color.green(col) + (255 - Color.green(col)) * f).toInt().coerceIn(0, 255),
+            (Color.blue(col) + (255 - Color.blue(col)) * f).toInt().coerceIn(0, 255)
+        )
+    }
+
+    private fun withAlpha(col: Int, a: Int): Int =
+        Color.argb(a, Color.red(col), Color.green(col), Color.blue(col))
 }
