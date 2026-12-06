@@ -5,38 +5,59 @@ on:
     branches: [ caller-avatar-build ]
   workflow_dispatch:
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
 
-      - uses: actions/setup-java@v4
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
-
-      - name: Install SDK packages
-        run: sdkmanager "platforms;android-34" "build-tools;34.0.0" "platform-tools"
-
-      - uses: gradle/actions/setup-gradle@v4
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.9'
+          gradle-version: '8.7'
 
-      - name: Build debug APK
+      - name: Make sure the build tools are present
+        run: |
+          yes | sdkmanager --licenses > /dev/null 2>&1 || true
+          sdkmanager "platforms;android-34" "build-tools;34.0.0" > /dev/null 2>&1 || true
+
+      - name: Build the installable app
         working-directory: CallerAvatar
         run: gradle assembleDebug --no-daemon --stacktrace
 
-      - name: Rename APK
-        working-directory: CallerAvatar
+      - name: Rename the file
         run: |
           mkdir -p out
-          cp app/build/outputs/apk/debug/app-debug.apk out/CallerAvatar-v1.0.0.apk
+          cp CallerAvatar/app/build/outputs/apk/debug/app-debug.apk \
+             "out/CallerAvatar-v1.0.0-build${{ github.run_number }}.apk"
+          ls -la out
 
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - name: Keep a copy on this run
+        uses: actions/upload-artifact@v4
         with:
-          name: caller-avatar-apk
-          path: CallerAvatar/out/*.apk
+          name: CallerAvatar-apk
+          path: out/*.apk
+          if-no-files-found: error
+
+      - name: Put the file on a branch I can fetch
+        run: |
+          git config user.name "build"
+          git config user.email "build@local"
+          mkdir -p apk
+          cp out/*.apk apk/
+          git checkout --orphan avatar-apk-drop
+          git rm -rf --cached . > /dev/null 2>&1 || true
+          git add -f apk/*.apk
+          git commit -q -m "Caller Avatar APK build ${{ github.run_number }}"
+          git push -f origin avatar-apk-drop
