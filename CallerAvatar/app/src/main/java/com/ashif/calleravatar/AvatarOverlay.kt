@@ -18,6 +18,8 @@ class AvatarOverlay(private val ctx: Context) {
     private var flat: AvatarView? = null
     private var real: Avatar3DView? = null
     private var talkingNow = false
+    private var leaving = false
+    private var shownKey = ""
     private var lp: WindowManager.LayoutParams? = null
     private var posMode = false
 
@@ -35,7 +37,14 @@ class AvatarOverlay(private val ctx: Context) {
     @SuppressLint("ClickableViewAccessibility")
     fun show(person: Person?, fallback: String?, talking: Boolean, standStill: Boolean = false) {
         if (!canDraw()) return
+        // the phone can report the same call more than once; do not restart the entry
+        val key = (person?.toJson()?.toString() ?: "") + "|" + fallback + "|" + standStill + "|" + posMode
+        if (view != null && !leaving && key == shownKey) {
+            setTalking(talking)
+            return
+        }
         hide()
+        shownKey = key
 
         val dm = ctx.resources.displayMetrics
         val sizeDp = Prefs.getInt(ctx, Prefs.SIZE, 180).toFloat()
@@ -154,6 +163,19 @@ class AvatarOverlay(private val ctx: Context) {
         real?.setTalking(t)
     }
 
+    /** The call is over: say goodbye first, then disappear. */
+    fun leave() {
+        val r = real
+        if (view == null || leaving) return
+        if (r == null) {
+            hide()
+            return
+        }
+        leaving = true
+        val v = view
+        r.leave { if (view === v) hide() }
+    }
+
     fun setPositionMode(on: Boolean) {
         posMode = on
     }
@@ -161,6 +183,8 @@ class AvatarOverlay(private val ctx: Context) {
     fun positionMode(): Boolean = posMode
 
     fun hide() {
+        leaving = false
+        shownKey = ""
         val v = view
         if (v != null) {
             try {

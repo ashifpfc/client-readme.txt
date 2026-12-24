@@ -40,6 +40,14 @@ object Look {
         "#a8743a" to "Golden", "#7c1f1f" to "Red", "#8f8f92" to "Grey"
     )
 
+    val ENTRY = arrayOf("any" to "Surprise me", "walk" to "Walk in", "dance" to "Dance in", "sit" to "Come and sit")
+    val GREET = arrayOf("any" to "Surprise me", "wave" to "Wave hand", "namaste" to "Namaste", "salam" to "Salam")
+    val DURING = arrayOf("any" to "Surprise me", "talk" to "Walk and talk", "dance" to "Dance", "sit" to "Sit and talk")
+    val BYE = arrayOf(
+        "any" to "Surprise me", "wave" to "Bye bye, tata", "namaste" to "Namaste",
+        "salam" to "Salam", "dance" to "Dance out"
+    )
+
     fun people(female: Boolean) = if (female) WOMEN else MEN
     fun wear(female: Boolean) = if (female) WOMEN_WEAR else MEN_WEAR
 
@@ -67,6 +75,8 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
     private var web: WebView? = null
     private var ready = false
     private var failed = false
+    private var whenGone: (() -> Unit)? = null
+    private val goneTimeout = Runnable { gone() }
     private val timeout = Runnable { if (!ready) fail() }
 
     fun show(p: Person?, label: String?, talking: Boolean, still: Boolean, speed: Int, fill: Float) {
@@ -78,6 +88,10 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
             .appendQueryParameter("outfit", q.outfit)
             .appendQueryParameter("color", q.wearColor)
             .appendQueryParameter("hair", q.hairColor)
+            .appendQueryParameter("entry", q.entry)
+            .appendQueryParameter("greet", q.greet)
+            .appendQueryParameter("during", q.during)
+            .appendQueryParameter("bye", q.bye)
             .appendQueryParameter("tone", q.tone.toString())
             .appendQueryParameter("talk", if (talking) "1" else "0")
             .appendQueryParameter("stand", if (still) "1" else "0")
@@ -97,6 +111,20 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
     }
 
     fun setTalking(on: Boolean) = js("stage.setTalking($on)")
+    /** Says goodbye, walks off, then calls [done]. Never waits longer than nine seconds. */
+    fun leave(done: () -> Unit) {
+        if (!ready || web == null) {
+            done()
+            return
+        }
+        whenGone = done
+        main.postDelayed(goneTimeout, 9000)
+        js("sayBye()")
+    }
+
+    fun playEntry(p: Person) = js("(Object.assign(stage.o,{entry:'${p.entry}',greet:'${p.greet}',during:'${p.during}',bye:'${p.bye}'}),stage.start())")
+    fun playBye(p: Person) = js("(Object.assign(stage.o,{bye:'${p.bye}'}),stage.leave(()=>setTimeout(()=>stage.start(),1000)))")
+
     fun setTone(i: Int) = js("stage.setTone($i)")
     fun setWearColor(hex: String) = js("stage.setColor('$hex')")
     fun setHairColor(hex: String) = js("stage.setHair('$hex')")
@@ -138,12 +166,24 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
             }
 
             @JavascriptInterface
+            fun gone() {
+                main.post { this@Avatar3DView.gone() }
+            }
+
+            @JavascriptInterface
             fun fail(why: String) {
                 main.post { this@Avatar3DView.fail() }
             }
         }, "Host")
         addView(w, LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT))
         return w
+    }
+
+    private fun gone() {
+        main.removeCallbacks(goneTimeout)
+        val d = whenGone
+        whenGone = null
+        d?.invoke()
     }
 
     private fun fail() {
@@ -155,6 +195,8 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
 
     fun release() {
         main.removeCallbacks(timeout)
+        main.removeCallbacks(goneTimeout)
+        whenGone = null
         val w = web ?: return
         web = null
         try {

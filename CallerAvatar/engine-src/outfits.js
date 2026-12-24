@@ -1,4 +1,4 @@
-const {FB,MB,C}=require('./chars.js');const clips=['idle','walk','talk_gestures','talk','wave','laugh','phone_call'];
+const {FB,MB,C}=require('./chars.js');const clips=['idle','walk','talk_gestures','talk','wave','laugh','phone_call','dance_groove','dance_bounce','cheer','clap','bow','sit_down','sit_idle','stand_up'];
 const o=(id,B,x)=>({id:'o_'+id,input:{...B,hair:B.gender?'short01':'long01',name:id,...x},opts:{detail:'medium',animations:['idle'],carry:'none'}});
 const S=[o('fbare',FB,{outfit:'none',top:'oversized_tee',bottom:'none',shoes:'none'}),
 o('ftee',FB,{outfit:'female_casualsuit01',shoes:'none',accessories:['bangles','gold_necklace']}),

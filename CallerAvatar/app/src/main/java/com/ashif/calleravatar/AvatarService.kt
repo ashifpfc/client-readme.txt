@@ -68,7 +68,7 @@ class AvatarService : Service() {
                 }
                 TelephonyManager.EXTRA_STATE_IDLE -> {
                     callActive = false
-                    if (!overlay.positionMode()) overlay.hide()
+                    if (!overlay.positionMode()) overlay.leave()
                 }
             }
             lastState = st
@@ -98,7 +98,7 @@ class AvatarService : Service() {
                 overlay.setPositionMode(false)
                 overlay.show(p, label, true)
                 main.removeCallbacksAndMessages(null)
-                main.postDelayed({ if (!overlay.positionMode()) overlay.hide() }, 20000)
+                main.postDelayed({ if (!overlay.positionMode()) overlay.leave() }, 20000)
             }
             A_APP_SHOW -> {
                 val name = intent.getStringExtra(EX_NAME)
@@ -108,7 +108,7 @@ class AvatarService : Service() {
             A_APP_HIDE -> {
                 val k = intent.getStringExtra(EX_KEY)
                 if (k != null && k == appKey && !overlay.positionMode()) {
-                    overlay.hide()
+                    overlay.leave()
                     appKey = null
                 }
             }
@@ -128,14 +128,17 @@ class AvatarService : Service() {
     private fun onOutgoing() {
         callActive = true
         overlay.setPositionMode(false)
-        overlay.show(null, "Calling...", true)
-        main.postDelayed({ resolveOutgoing() }, 900)
-        main.postDelayed({ resolveOutgoing() }, 2400)
+        main.postDelayed({ resolveOutgoing(false) }, 900)
+        main.postDelayed({ resolveOutgoing(true) }, 2400)
     }
 
-    private fun resolveOutgoing() {
+    private fun resolveOutgoing(last: Boolean) {
         if (!callActive) return
-        val number = lastDialledNumber() ?: return
+        val number = lastDialledNumber()
+        if (number == null) {
+            if (last && !overlay.isShowing()) overlay.show(null, "Calling...", true)
+            return
+        }
         val p = Store.byNumber(this, number)
         val label = when {
             p != null && p.name.isNotBlank() -> p.name

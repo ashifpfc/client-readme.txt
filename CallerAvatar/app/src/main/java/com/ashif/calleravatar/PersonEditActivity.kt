@@ -142,6 +142,12 @@ class PersonEditActivity : AppCompatActivity() {
         }
         pick(R.id.spWear, Look.WEAR_COLORS, person.wearColor) { person.wearColor = it }
         pick(R.id.spHair, Look.HAIR_COLORS, person.hairColor) { person.hairColor = it }
+        pick(R.id.spEntry, Look.ENTRY, person.entry) { person.entry = it; real.playEntry(person) }
+        pick(R.id.spGreet, Look.GREET, person.greet) { person.greet = it; real.playEntry(person) }
+        pick(R.id.spDuring, Look.DURING, person.during) { person.during = it; real.playEntry(person) }
+        pick(R.id.spBye, Look.BYE, person.bye) { person.bye = it; real.playBye(person) }
+        findViewById<Button>(R.id.btnEntry).setOnClickListener { real.playEntry(person) }
+        findViewById<Button>(R.id.btnBye).setOnClickListener { real.playBye(person) }
         fillLooks()
 
         preview.charH = Util.dp(this, 220f)

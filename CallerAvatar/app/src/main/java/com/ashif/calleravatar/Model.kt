@@ -24,7 +24,11 @@ class Person(
     var model3d: String = "",
     var outfit: String = "",
     var wearColor: String = "",
-    var hairColor: String = ""
+    var hairColor: String = "",
+    var entry: String = "any",
+    var greet: String = "any",
+    var during: String = "any",
+    var bye: String = "any"
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -48,6 +52,10 @@ class Person(
         o.put("outfit", outfit)
         o.put("wearColor", wearColor)
         o.put("hairColor", hairColor)
+        o.put("entry", entry)
+        o.put("greet", greet)
+        o.put("during", during)
+        o.put("bye", bye)
         return o
     }
 
@@ -75,6 +83,10 @@ class Person(
             p.outfit = o.optString("outfit", "")
             p.wearColor = o.optString("wearColor", "")
             p.hairColor = o.optString("hairColor", "")
+            p.entry = o.optString("entry", "any")
+            p.greet = o.optString("greet", "any")
+            p.during = o.optString("during", "any")
+            p.bye = o.optString("bye", "any")
             val bp = o.optString("bodyPhoto", "")
             p.bodyPhoto = if (bp.isEmpty()) null else bp
             val rj = o.optString("rigJson", "")
