@@ -251,7 +251,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="20dp"
-            android:text="Note: the avatar is drawn over the call screen and does not block the answer or reject buttons. Mouth movement follows a natural speaking rhythm; it is not linked to the real call audio." />
+            android:text="Note: 3D takes a moment to appear when a call starts. If the phone cannot run 3D, the simple figure is shown. The avatar is drawn over the call screen and does not block the answer or reject buttons. Mouth movement follows a natural speaking rhythm; it is not linked to the real call audio." />
 
     </LinearLayout>
 </ScrollView>

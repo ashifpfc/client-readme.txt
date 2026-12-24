@@ -18,9 +18,13 @@ class Person(
     var style: Int = 0,
     var face: Int = 1,
     var tone: Int = 1,
-    var body: Int = 0,
+    var body: Int = 2,
     var bodyPhoto: String? = null,
-    var rigJson: String? = null
+    var rigJson: String? = null,
+    var model3d: String = "",
+    var outfit: String = "",
+    var wearColor: String = "",
+    var hairColor: String = ""
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -40,6 +44,10 @@ class Person(
         o.put("body", body)
         o.put("bodyPhoto", bodyPhoto ?: "")
         o.put("rigJson", rigJson ?: "")
+        o.put("model3d", model3d)
+        o.put("outfit", outfit)
+        o.put("wearColor", wearColor)
+        o.put("hairColor", hairColor)
         return o
     }
 
@@ -60,7 +68,13 @@ class Person(
             p.style = o.optInt("style", 0)
             p.face = o.optInt("face", 1)
             p.tone = o.optInt("tone", 1)
-            p.body = o.optInt("body", 0)
+            p.body = o.optInt("body", 2)
+            // people saved before 3D existed move from the drawn figure to 3D
+            if (!o.has("model3d") && p.body == 0) p.body = 2
+            p.model3d = o.optString("model3d", "")
+            p.outfit = o.optString("outfit", "")
+            p.wearColor = o.optString("wearColor", "")
+            p.hairColor = o.optString("hairColor", "")
             val bp = o.optString("bodyPhoto", "")
             p.bodyPhoto = if (bp.isEmpty()) null else bp
             val rj = o.optString("rigJson", "")

@@ -9,11 +9,15 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.widget.FrameLayout
 
 class AvatarOverlay(private val ctx: Context) {
 
     private val wm = ctx.getSystemService(Context.WINDOW_SERVICE) as WindowManager
-    private var view: AvatarView? = null
+    private var view: FrameLayout? = null
+    private var flat: AvatarView? = null
+    private var real: Avatar3DView? = null
+    private var talkingNow = false
     private var lp: WindowManager.LayoutParams? = null
     private var posMode = false
 
@@ -34,7 +38,7 @@ class AvatarOverlay(private val ctx: Context) {
         hide()
 
         val dm = ctx.resources.displayMetrics
-        val sizeDp = Prefs.getInt(ctx, Prefs.SIZE, 140).toFloat()
+        val sizeDp = Prefs.getInt(ctx, Prefs.SIZE, 180).toFloat()
         val charH = Util.dp(ctx, sizeDp)
         val widthPct = Prefs.getInt(ctx, Prefs.WIDTH, 62)
         val leftPct = Prefs.getInt(ctx, Prefs.LEFT, 3)
@@ -47,19 +51,47 @@ class AvatarOverlay(private val ctx: Context) {
         if (w > dm.widthPixels) w = dm.widthPixels
         val h = (charH * 1.55f).toInt()
 
-        val v = AvatarView(ctx)
-        v.charH = charH
-        v.speedPx = Util.dp(ctx, speed)
-        v.bodyColor = Prefs.bodyColor(ctx)
-        v.showBubble = Prefs.getBool(ctx, Prefs.BUBBLE, true)
-        v.talking = talking
-        v.standStill = standStill
-        v.applyPerson(ctx, person, fallback)
-        v.refreshSkin()
+        talkingNow = talking
+        val v = FrameLayout(ctx)
+        val bubble = Prefs.getBool(ctx, Prefs.BUBBLE, true)
+
+        fun addFlat() {
+            val a = AvatarView(ctx)
+            a.charH = charH
+            a.speedPx = Util.dp(ctx, speed)
+            a.bodyColor = Prefs.bodyColor(ctx)
+            a.showBubble = bubble
+            a.talking = talkingNow
+            a.standStill = standStill
+            a.applyPerson(ctx, person, fallback)
+            a.refreshSkin()
+            v.addView(a, FrameLayout.LayoutParams(-1, -1))
+            flat = a
+        }
+
+        if (person == null || person.body == 2) {
+            val r = Avatar3DView(ctx)
+            r.passTouches = posMode
+            // the simple figure takes over if this phone cannot run 3D
+            r.onFail = {
+                v.removeView(r)
+                real = null
+                if (view === v) addFlat()
+            }
+            v.addView(r, FrameLayout.LayoutParams(-1, -1))
+            real = r
+            val name = if (person != null && person.name.isNotBlank()) person.name else fallback
+            val label = if (standStill && posMode) fallback else name
+            r.show(person, if (bubble) label else null, talking, standStill, speed.toInt(), charH / h)
+            if (real == null) addFlat()
+        } else {
+            addFlat()
+        }
 
         var flags = WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED
         if (!posMode) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
 
         val params = WindowManager.LayoutParams(w, h, overlayType(), flags, PixelFormat.TRANSLUCENT)
@@ -67,25 +99,28 @@ class AvatarOverlay(private val ctx: Context) {
         params.x = (dm.widthPixels * leftPct / 100f).toInt()
         params.y = (dm.heightPixels * bottomPct / 100f).toInt()
 
-        if (posMode) attachDrag(v, params, dm.widthPixels, dm.heightPixels)
+        if (posMode) attachDrag(real ?: v, v, params, dm.widthPixels, dm.heightPixels)
 
         try {
             wm.addView(v, params)
             view = v
             lp = params
         } catch (e: Exception) {
+            real?.release()
+            real = null
+            flat = null
             view = null
             lp = null
         }
     }
 
     @SuppressLint("ClickableViewAccessibility")
-    private fun attachDrag(v: View, params: WindowManager.LayoutParams, sw: Int, sh: Int) {
+    private fun attachDrag(touch: View, v: View, params: WindowManager.LayoutParams, sw: Int, sh: Int) {
         var downX = 0f
         var downY = 0f
         var startX = 0
         var startY = 0
-        v.setOnTouchListener { _, ev ->
+        touch.setOnTouchListener { _, ev ->
             when (ev.action) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = ev.rawX
@@ -114,7 +149,9 @@ class AvatarOverlay(private val ctx: Context) {
     }
 
     fun setTalking(t: Boolean) {
-        view?.talking = t
+        talkingNow = t
+        flat?.talking = t
+        real?.setTalking(t)
     }
 
     fun setPositionMode(on: Boolean) {
@@ -131,6 +168,9 @@ class AvatarOverlay(private val ctx: Context) {
             } catch (e: Exception) {
             }
         }
+        real?.release()
+        real = null
+        flat = null
         view = null
         lp = null
     }

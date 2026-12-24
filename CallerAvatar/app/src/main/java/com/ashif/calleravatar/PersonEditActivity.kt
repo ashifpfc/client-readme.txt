@@ -27,7 +27,10 @@ class PersonEditActivity : AppCompatActivity() {
     private lateinit var rbPhoto: RadioButton
     private lateinit var rbDrawnBody: RadioButton
     private lateinit var rbPhotoBody: RadioButton
+    private lateinit var rb3d: RadioButton
+    private lateinit var real: Avatar3DView
     private var rig: Rig? = null
+    private var shown = ""
 
     private val pickPhoto = registerForActivityResult(
         ActivityResultContracts.OpenDocument()
@@ -85,17 +88,24 @@ class PersonEditActivity : AppCompatActivity() {
         rbDrawnBody = findViewById(R.id.rbDrawnBody)
         rbPhotoBody = findViewById(R.id.rbPhotoBody)
         preview = findViewById(R.id.avPreview)
+        rb3d = findViewById(R.id.rb3d)
+        real = findViewById(R.id.av3d)
 
         etName.setText(person.name)
         etNumbers.setText(person.numbers)
         etAppName.setText(person.appName)
         if (person.style == 1) rbFemale.isChecked = true else rbMale.isChecked = true
         if (person.face == 0) rbPhoto.isChecked = true else rbDrawn.isChecked = true
-        if (person.body == 1) rbPhotoBody.isChecked = true else rbDrawnBody.isChecked = true
+        Look.fix(person)
+        when (person.body) {
+            2 -> rb3d.isChecked = true
+            1 -> rbPhotoBody.isChecked = true
+            else -> rbDrawnBody.isChecked = true
+        }
         rig = Rig.fromJson(person.rigJson)
 
         findViewById<android.widget.RadioGroup>(R.id.rgBody).setOnCheckedChangeListener { _, _ ->
-            person.body = if (rbPhotoBody.isChecked) 1 else 0
+            person.body = bodyChoice()
             refreshPreview()
         }
         findViewById<Button>(R.id.btnBody).setOnClickListener {
@@ -125,7 +135,16 @@ class PersonEditActivity : AppCompatActivity() {
             override fun onNothingSelected(pv: android.widget.AdapterView<*>?) {}
         })
 
-        preview.charH = Util.dp(this, 185f)
+        real.onFail = {
+            real.visibility = android.view.View.GONE
+            preview.visibility = android.view.View.VISIBLE
+            Toast.makeText(this, "This phone cannot show 3D. The simple figure will be used.", Toast.LENGTH_LONG).show()
+        }
+        pick(R.id.spWear, Look.WEAR_COLORS, person.wearColor) { person.wearColor = it }
+        pick(R.id.spHair, Look.HAIR_COLORS, person.hairColor) { person.hairColor = it }
+        fillLooks()
+
+        preview.charH = Util.dp(this, 220f)
         preview.standStill = true
         preview.talking = true
         preview.showBubble = false
@@ -133,6 +152,8 @@ class PersonEditActivity : AppCompatActivity() {
 
         findViewById<android.widget.RadioGroup>(R.id.rgStyle).setOnCheckedChangeListener { _, _ ->
             person.style = if (rbFemale.isChecked) 1 else 0
+            Look.fix(person)
+            fillLooks()
             refreshPreview()
         }
 
@@ -167,7 +188,8 @@ class PersonEditActivity : AppCompatActivity() {
             person.appName = etAppName.text.toString().trim()
             person.style = if (rbFemale.isChecked) 1 else 0
             person.face = if (rbPhoto.isChecked) 0 else 1
-            person.body = if (rbPhotoBody.isChecked) 1 else 0
+            person.body = bodyChoice()
+            Look.fix(person)
             person.rigJson = rig?.toJson()?.toString()
             if (person.name.isEmpty()) {
                 Toast.makeText(this, "Please type a name", Toast.LENGTH_SHORT).show()
@@ -184,6 +206,49 @@ class PersonEditActivity : AppCompatActivity() {
         }
 
         refreshPreview()
+    }
+
+    private fun bodyChoice() = if (rb3d.isChecked) 2 else if (rbPhotoBody.isChecked) 1 else 0
+
+    private fun fillLooks() {
+        val f = person.style == 1
+        pick(R.id.spModel, Look.people(f), person.model3d) { person.model3d = it }
+        pick(R.id.spOutfit, Look.wear(f), person.outfit) { person.outfit = it }
+    }
+
+    private fun pick(id: Int, list: Array<Pair<String, String>>, now: String, set: (String) -> Unit) {
+        val sp = findViewById<Spinner>(id)
+        sp.onItemSelectedListener = null
+        sp.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, list.map { it.second })
+        sp.setSelection(list.indexOfFirst { it.first == now }.coerceAtLeast(0), false)
+        sp.onItemSelectedListener = object : android.widget.AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(
+                pv: android.widget.AdapterView<*>?, v: android.view.View?, pos: Int, rowId: Long
+            ) {
+                set(list[pos].first)
+                refreshPreview()
+            }
+
+            override fun onNothingSelected(pv: android.widget.AdapterView<*>?) {}
+        }
+    }
+
+    /** Only reloads the 3D figure when the character or clothes change; colours change live. */
+    private fun refresh3d() {
+        val key = person.model3d + person.outfit
+        if (key == shown) {
+            real.setTone(person.tone)
+            real.setWearColor(person.wearColor)
+            real.setHairColor(person.hairColor)
+        } else {
+            shown = key
+            real.show(person, null, true, false, 45, 0.88f)
+        }
+    }
+
+    override fun onDestroy() {
+        real.release()
+        super.onDestroy()
     }
 
     private fun slider(id: Int, labelId: Int, start: Float, title: String, set: (Float) -> Unit) {
@@ -240,6 +305,17 @@ class PersonEditActivity : AppCompatActivity() {
     }
 
     private fun refreshPreview() {
+        val gone = android.view.View.GONE
+        val vis = android.view.View.VISIBLE
+        val is3d = person.body == 2
+        findViewById<android.view.View>(R.id.box3d).visibility = if (is3d) vis else gone
+        findViewById<android.view.View>(R.id.boxFlat).visibility = if (is3d) gone else vis
+        real.visibility = if (is3d) vis else gone
+        preview.visibility = if (is3d) gone else vis
+        if (is3d) {
+            refresh3d()
+            return
+        }
         preview.head = Util.loadPhoto(this, person.photo)
         preview.initials = Util.initials(etName.text.toString())
         preview.zoom = person.zoom

@@ -39,7 +39,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         findViewById<TextView>(R.id.tvVersion).text =
-            "Version " + BuildConfig.VERSION_NAME + "  |  Walking talking caller avatar"
+            "Version " + BuildConfig.VERSION_NAME + "  |  Real 3D walking talking avatar"
 
         swMaster = findViewById(R.id.swMaster)
         swPos = findViewById(R.id.swPos)
@@ -92,7 +92,7 @@ class MainActivity : AppCompatActivity() {
         bindSwitch(R.id.swBubble, Prefs.BUBBLE, true)
         bindSwitch(R.id.swSpeak, Prefs.SPEAK, false)
 
-        bindSlider(R.id.sSize, R.id.lbSize, Prefs.SIZE, 140, "Avatar height", " dp")
+        bindSlider(R.id.sSize, R.id.lbSize, Prefs.SIZE, 180, "Avatar height", " dp")
         bindSlider(R.id.sSpeed, R.id.lbSpeed, Prefs.SPEED, 45, "Walking speed", "")
         bindSlider(R.id.sBottom, R.id.lbBottom, Prefs.BOTTOM, 26, "Height from bottom", " %")
         bindSlider(R.id.sLeft, R.id.lbLeft, Prefs.LEFT, 3, "Distance from left", " %")
@@ -214,7 +214,13 @@ class MainActivity : AppCompatActivity() {
                 p.name + (if (p.style == 1) "  (female)" else "")
             val sub = StringBuilder()
             if (p.numbers.isNotBlank()) sub.append(p.numbers)
-            if (p.photo == null) {
+            if (p.body == 2) {
+                Look.fix(p)
+                val f = p.style == 1
+                if (sub.isNotEmpty()) sub.append("  -  ")
+                sub.append(Look.people(f).first { it.first == p.model3d }.second)
+                sub.append(", ").append(Look.wear(f).first { it.first == p.outfit }.second)
+            } else if (p.photo == null) {
                 if (sub.isNotEmpty()) sub.append("  -  ")
                 sub.append("no photo")
             }

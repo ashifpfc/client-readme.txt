@@ -87,18 +87,113 @@
             android:orientation="horizontal">
 
             <RadioButton
+                android:id="@+id/rb3d"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Real 3D" />
+
+            <RadioButton
                 android:id="@+id/rbDrawnBody"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:layout_marginStart="12dp"
                 android:text="Drawn" />
 
             <RadioButton
                 android:id="@+id/rbPhotoBody"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="24dp"
-                android:text="Photo character" />
+                android:layout_marginStart="12dp"
+                android:text="Photo" />
         </RadioGroup>
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="320dp"
+            android:layout_marginTop="8dp"
+            android:background="#FF14434B">
+
+            <com.ashif.calleravatar.AvatarView
+                android:id="@+id/avPreview"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <com.ashif.calleravatar.Avatar3DView
+                android:id="@+id/av3d"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+
+        <LinearLayout
+            android:id="@+id/box3d"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <TextView
+                style="@style/RowLbl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Character" />
+
+            <Spinner
+                android:id="@+id/spModel"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+            <TextView
+                style="@style/RowLbl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Clothes" />
+
+            <Spinner
+                android:id="@+id/spOutfit"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+            <TextView
+                style="@style/RowLbl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Clothes colour" />
+
+            <Spinner
+                android:id="@+id/spWear"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+            <TextView
+                style="@style/RowLbl"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Hair colour" />
+
+            <Spinner
+                android:id="@+id/spHair"
+                android:layout_width="match_parent"
+                android:layout_height="48dp" />
+
+        </LinearLayout>
+
+        <TextView
+            style="@style/RowLbl"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Skin tone" />
+
+        <Spinner
+            android:id="@+id/spTone"
+            android:layout_width="match_parent"
+            android:layout_height="48dp"
+            android:layout_marginBottom="8dp" />
+
+
+        <LinearLayout
+            android:id="@+id/boxFlat"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
 
         <Button
             android:id="@+id/btnBody"
@@ -140,36 +235,12 @@
                 android:text="Photo face" />
         </RadioGroup>
 
-        <TextView
-            style="@style/RowLbl"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="Skin tone (for the drawn face)" />
-
-        <Spinner
-            android:id="@+id/spTone"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="8dp" />
-
         <Button
             android:id="@+id/btnPhoto"
             style="@style/Btn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:text="Choose photo (only for photo face)" />
-
-        <TextView
-            style="@style/HeadLbl"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:text="PREVIEW" />
-
-        <com.ashif.calleravatar.AvatarView
-            android:id="@+id/avPreview"
-            android:layout_width="match_parent"
-            android:layout_height="250dp"
-            android:background="#14000000" />
 
         <TextView
             android:id="@+id/lbZoom"
@@ -342,6 +413,8 @@
             android:stepSize="1"
             android:valueFrom="2"
             android:valueTo="40" />
+
+        </LinearLayout>
 
         <Button
             android:id="@+id/btnSave"
