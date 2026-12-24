@@ -28,7 +28,8 @@ class Person(
     var entry: String = "any",
     var greet: String = "any",
     var during: String = "any",
-    var bye: String = "any"
+    var bye: String = "any",
+    var fixed: Boolean = false
 ) {
     fun toJson(): JSONObject {
         val o = JSONObject()
@@ -56,6 +57,7 @@ class Person(
         o.put("greet", greet)
         o.put("during", during)
         o.put("bye", bye)
+        o.put("fixed", fixed)
         return o
     }
 
@@ -87,6 +89,7 @@ class Person(
             p.greet = o.optString("greet", "any")
             p.during = o.optString("during", "any")
             p.bye = o.optString("bye", "any")
+            p.fixed = o.optBoolean("fixed", false)
             val bp = o.optString("bodyPhoto", "")
             p.bodyPhoto = if (bp.isEmpty()) null else bp
             val rj = o.optString("rigJson", "")
@@ -181,6 +184,8 @@ object Prefs {
 
     fun getInt(c: Context, k: String, d: Int) = sp(c).getInt(k, d)
     fun setInt(c: Context, k: String, v: Int) = sp(c).edit().putInt(k, v).apply()
+    fun getStr(c: Context, k: String): String = sp(c).getString(k, "") ?: ""
+    fun setStr(c: Context, k: String, v: String) = sp(c).edit().putString(k, v).apply()
     fun getBool(c: Context, k: String, d: Boolean) = sp(c).getBoolean(k, d)
     fun setBool(c: Context, k: String, v: Boolean) = sp(c).edit().putBoolean(k, v).apply()
 
@@ -197,6 +202,7 @@ object Prefs {
     const val WATCH_IMO = "watch_imo"
     const val HOLD_AFTER = "hold_after"
     const val OUTGOING = "outgoing"
+    const val AUTO = "auto_look"
 
     val COLORS = intArrayOf(
         0xFF2F6FED.toInt(), 0xFF18A558.toInt(), 0xFFEF7D00.toInt(),

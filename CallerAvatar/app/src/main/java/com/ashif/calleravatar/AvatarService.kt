@@ -46,6 +46,24 @@ class AvatarService : Service() {
     private var lastState = TelephonyManager.EXTRA_STATE_IDLE
     private var callActive = false
 
+    // one look per call: chosen when the call starts, kept until it ends
+    private var look: Person? = null
+    private val ringLater = Runnable { showRinging(null) }
+
+    private fun showCall(p: Person?, label: String) {
+        val q = if (AutoLook.applies(this, p)) {
+            val had = look
+            val fresh = if (had != null && (p == null || p.style == had.style)) had else AutoLook.next(this, p)
+            if (p != null) {
+                fresh.id = p.id
+                fresh.name = p.name
+            }
+            look = fresh
+            fresh
+        } else p
+        overlay.show(q, label, true)
+    }
+
     private val phoneRx = object : BroadcastReceiver() {
         override fun onReceive(c: Context?, i: Intent?) {
             if (i == null) return
@@ -68,6 +86,8 @@ class AvatarService : Service() {
                 }
                 TelephonyManager.EXTRA_STATE_IDLE -> {
                     callActive = false
+                    look = null
+                    main.removeCallbacks(ringLater)
                     if (!overlay.positionMode()) overlay.leave()
                 }
             }
@@ -96,19 +116,23 @@ class AvatarService : Service() {
                 val p = Store.byId(this, intent.getStringExtra(EX_ID))
                 val label = if (p != null && p.name.isNotBlank()) p.name else "Test call"
                 overlay.setPositionMode(false)
-                overlay.show(p, label, true)
+                look = null
+                showCall(p, label)
                 main.removeCallbacksAndMessages(null)
                 main.postDelayed({ if (!overlay.positionMode()) overlay.leave() }, 20000)
             }
             A_APP_SHOW -> {
                 val name = intent.getStringExtra(EX_NAME)
-                appKey = intent.getStringExtra(EX_KEY)
+                val newKey = intent.getStringExtra(EX_KEY)
+                if (newKey != appKey) look = null
+                appKey = newKey
                 onAppCall(name)
             }
             A_APP_HIDE -> {
                 val k = intent.getStringExtra(EX_KEY)
                 if (k != null && k == appKey && !overlay.positionMode()) {
                     overlay.leave()
+                    look = null
                     appKey = null
                 }
             }
@@ -126,6 +150,7 @@ class AvatarService : Service() {
     }
 
     private fun onOutgoing() {
+        look = null
         callActive = true
         overlay.setPositionMode(false)
         main.postDelayed({ resolveOutgoing(false) }, 900)
@@ -136,7 +161,7 @@ class AvatarService : Service() {
         if (!callActive) return
         val number = lastDialledNumber()
         if (number == null) {
-            if (last && !overlay.isShowing()) overlay.show(null, "Calling...", true)
+            if (last && !overlay.isShowing()) showCall(null, "Calling...")
             return
         }
         val p = Store.byNumber(this, number)
@@ -144,7 +169,7 @@ class AvatarService : Service() {
             p != null && p.name.isNotBlank() -> p.name
             else -> contactName(number) ?: number
         }
-        overlay.show(p, label, true)
+        showCall(p, label)
     }
 
     private fun lastDialledNumber(): String? {
@@ -172,14 +197,22 @@ class AvatarService : Service() {
     }
 
     private fun onRinging(number: String?) {
+        // Android reports a ringing call twice, first without the number: wait a moment for it
+        main.removeCallbacks(ringLater)
+        if (!callActive) look = null
         callActive = true
+        if (number.isNullOrBlank()) main.postDelayed(ringLater, 700) else showRinging(number)
+    }
+
+    private fun showRinging(number: String?) {
+        if (!callActive) return
         val p = Store.byNumber(this, number)
         val label = when {
             p != null && p.name.isNotBlank() -> p.name
             else -> contactName(number) ?: (if (number.isNullOrBlank()) "Incoming call" else number)
         }
         overlay.setPositionMode(false)
-        overlay.show(p, label, true)
+        showCall(p, label)
         speak(label)
     }
 
@@ -188,7 +221,7 @@ class AvatarService : Service() {
         val label = if (p != null && p.name.isNotBlank()) p.name
         else (if (name.isNullOrBlank()) "Incoming call" else name)
         overlay.setPositionMode(false)
-        overlay.show(p, label, true)
+        showCall(p, label)
         speak(label)
     }
 

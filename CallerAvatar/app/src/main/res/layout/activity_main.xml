@@ -86,6 +86,13 @@
             android:text="WHICH CALLS" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swAuto"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="New character on every call (automatic)" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swWa"
             style="@style/Sw"
             android:layout_width="match_parent"

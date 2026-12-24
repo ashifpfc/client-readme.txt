@@ -130,6 +130,13 @@
             android:layout_height="wrap_content"
             android:orientation="vertical">
 
+            <com.google.android.material.switchmaterial.SwitchMaterial
+                android:id="@+id/swFixed"
+                style="@style/Sw"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="Always show this character for this person" />
+
             <TextView
                 style="@style/RowLbl"
                 android:layout_width="match_parent"

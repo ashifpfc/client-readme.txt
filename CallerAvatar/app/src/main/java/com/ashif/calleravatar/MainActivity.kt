@@ -87,6 +87,7 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
+        bindSwitch(R.id.swAuto, Prefs.AUTO, true)
         bindSwitch(R.id.swWa, Prefs.WATCH_WA, true)
         bindSwitch(R.id.swImo, Prefs.WATCH_IMO, true)
         bindSwitch(R.id.swBubble, Prefs.BUBBLE, true)
@@ -214,7 +215,10 @@ class MainActivity : AppCompatActivity() {
                 p.name + (if (p.style == 1) "  (female)" else "")
             val sub = StringBuilder()
             if (p.numbers.isNotBlank()) sub.append(p.numbers)
-            if (p.body == 2) {
+            if (AutoLook.applies(this, p)) {
+                if (sub.isNotEmpty()) sub.append("  -  ")
+                sub.append("new character every call")
+            } else if (p.body == 2) {
                 Look.fix(p)
                 val f = p.style == 1
                 if (sub.isNotEmpty()) sub.append("  -  ")

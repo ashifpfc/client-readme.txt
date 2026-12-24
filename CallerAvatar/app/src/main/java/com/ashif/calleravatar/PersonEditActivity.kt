@@ -140,6 +140,9 @@ class PersonEditActivity : AppCompatActivity() {
             preview.visibility = android.view.View.VISIBLE
             Toast.makeText(this, "This phone cannot show 3D. The simple figure will be used.", Toast.LENGTH_LONG).show()
         }
+        val fx = findViewById<com.google.android.material.switchmaterial.SwitchMaterial>(R.id.swFixed)
+        fx.isChecked = person.fixed
+        fx.setOnCheckedChangeListener { _, on -> person.fixed = on }
         pick(R.id.spWear, Look.WEAR_COLORS, person.wearColor) { person.wearColor = it }
         pick(R.id.spHair, Look.HAIR_COLORS, person.hairColor) { person.hairColor = it }
         pick(R.id.spEntry, Look.ENTRY, person.entry) { person.entry = it; real.playEntry(person) }
