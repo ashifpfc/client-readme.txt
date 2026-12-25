@@ -39,7 +39,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(R.layout.activity_main)
 
         findViewById<TextView>(R.id.tvVersion).text =
-            "Version " + BuildConfig.VERSION_NAME + "  |  Real 3D walking talking avatar"
+            "Version " + BuildConfig.VERSION_NAME + "  |  3D party on every call"
 
         swMaster = findViewById(R.id.swMaster)
         swPos = findViewById(R.id.swPos)
@@ -88,6 +88,8 @@ class MainActivity : AppCompatActivity() {
         }
 
         bindSwitch(R.id.swAuto, Prefs.AUTO, true)
+        bindSwitch(R.id.swShow, Prefs.SHOW, true)
+        bindSwitch(R.id.swControls, Prefs.CONTROLS, true)
         bindSwitch(R.id.swWa, Prefs.WATCH_WA, true)
         bindSwitch(R.id.swImo, Prefs.WATCH_IMO, true)
         bindSwitch(R.id.swBubble, Prefs.BUBBLE, true)
@@ -153,7 +155,7 @@ class MainActivity : AppCompatActivity() {
         i.action = AvatarService.A_TEST
         i.putExtra(AvatarService.EX_ID, id)
         startService(i)
-        toast("Avatar shown for 20 seconds")
+        toast("Avatar shown for 60 seconds")
         moveTaskToBack(true)
     }
 

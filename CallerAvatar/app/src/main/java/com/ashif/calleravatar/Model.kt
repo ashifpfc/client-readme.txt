@@ -203,6 +203,8 @@ object Prefs {
     const val HOLD_AFTER = "hold_after"
     const val OUTGOING = "outgoing"
     const val AUTO = "auto_look"
+    const val SHOW = "party_show"
+    const val CONTROLS = "call_controls"
 
     val COLORS = intArrayOf(
         0xFF2F6FED.toInt(), 0xFF18A558.toInt(), 0xFFEF7D00.toInt(),

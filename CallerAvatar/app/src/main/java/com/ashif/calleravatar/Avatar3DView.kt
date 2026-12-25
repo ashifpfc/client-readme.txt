@@ -79,7 +79,7 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
     private val goneTimeout = Runnable { gone() }
     private val timeout = Runnable { if (!ready) fail() }
 
-    fun show(p: Person?, label: String?, talking: Boolean, still: Boolean, speed: Int, fill: Float) {
+    fun show(p: Person?, label: String?, talking: Boolean, still: Boolean, speed: Int, fill: Float, first: String? = null) {
         if (failed) return
         val q = p ?: Person()
         Look.fix(q)
@@ -98,6 +98,8 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
             .appendQueryParameter("speed", speed.toString())
             .appendQueryParameter("fill", fill.toString())
             .appendQueryParameter("label", label ?: "")
+            .appendQueryParameter("show", if (first != null) "1" else "0")
+            .appendQueryParameter("first", first ?: "")
             .build().toString()
         try {
             val w = web ?: make().also { web = it }
@@ -124,6 +126,16 @@ class Avatar3DView @JvmOverloads constructor(ctx: Context, attrs: AttributeSet? 
 
     fun playEntry(p: Person) = js("(Object.assign(stage.o,{entry:'${p.entry}',greet:'${p.greet}',during:'${p.during}',bye:'${p.bye}'}),stage.start())")
     fun playBye(p: Person) = js("(Object.assign(stage.o,{bye:'${p.bye}'}),stage.leave(()=>setTimeout(()=>stage.start(),1000)))")
+
+    /** Freezes the picture and stops the drawing work. */
+    fun setPaused(on: Boolean) = js("setPaused($on)")
+    fun nextScene() = js("nextScene()")
+
+    /** Off the screen, and using no battery, until it is brought back. */
+    fun setHidden(on: Boolean) {
+        visibility = if (on) View.INVISIBLE else View.VISIBLE
+        setPaused(on)
+    }
 
     fun setTone(i: Int) = js("stage.setTone($i)")
     fun setWearColor(hex: String) = js("stage.setColor('$hex')")

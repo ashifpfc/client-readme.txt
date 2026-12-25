@@ -17,6 +17,7 @@ class AvatarOverlay(private val ctx: Context) {
     private var view: FrameLayout? = null
     private var flat: AvatarView? = null
     private var real: Avatar3DView? = null
+    private var bar: ControlBar? = null
     private var talkingNow = false
     private var leaving = false
     private var shownKey = ""
@@ -59,6 +60,10 @@ class AvatarOverlay(private val ctx: Context) {
         if (w < minW) w = minW
         if (w > dm.widthPixels) w = dm.widthPixels
         val h = (charH * 1.55f).toInt()
+        // the show uses the whole width of the screen
+        val party = !standStill && !posMode && Prefs.getBool(ctx, Prefs.SHOW, true) &&
+                (person == null || person.body == 2)
+        if (party) w = dm.widthPixels
 
         talkingNow = talking
         val v = FrameLayout(ctx)
@@ -91,7 +96,8 @@ class AvatarOverlay(private val ctx: Context) {
             real = r
             val name = if (person != null && person.name.isNotBlank()) person.name else fallback
             val label = if (standStill && posMode) fallback else name
-            r.show(person, if (bubble) label else null, talking, standStill, speed.toInt(), charH / h)
+            r.show(person, if (bubble) label else null, talking, standStill, speed.toInt(), charH / h,
+                if (party) AutoLook.firstScene(ctx) else null)
             if (real == null) addFlat()
         } else {
             addFlat()
@@ -105,7 +111,7 @@ class AvatarOverlay(private val ctx: Context) {
 
         val params = WindowManager.LayoutParams(w, h, overlayType(), flags, PixelFormat.TRANSLUCENT)
         params.gravity = Gravity.BOTTOM or Gravity.START
-        params.x = (dm.widthPixels * leftPct / 100f).toInt()
+        params.x = if (party) 0 else (dm.widthPixels * leftPct / 100f).toInt()
         params.y = (dm.heightPixels * bottomPct / 100f).toInt()
 
         if (posMode) attachDrag(real ?: v, v, params, dm.widthPixels, dm.heightPixels)
@@ -114,12 +120,47 @@ class AvatarOverlay(private val ctx: Context) {
             wm.addView(v, params)
             view = v
             lp = params
+            if (!standStill && !posMode && Prefs.getBool(ctx, Prefs.CONTROLS, true)) addBar(params, h)
         } catch (e: Exception) {
             real?.release()
             real = null
             flat = null
             view = null
             lp = null
+        }
+    }
+
+    /** Its own small window: only the buttons take touches, the rest of the call screen stays free. */
+    private fun addBar(at: WindowManager.LayoutParams, h: Int) {
+        val b = ControlBar(ctx, real != null)
+        b.onPause = { real?.setPaused(it) }
+        b.onNext = { real?.nextScene() }
+        b.onHide = { off ->
+            real?.setHidden(off)
+            flat?.visibility = if (off) View.INVISIBLE else View.VISIBLE
+        }
+        val p = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, overlayType(),
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
+            PixelFormat.TRANSLUCENT
+        )
+        p.gravity = Gravity.BOTTOM or Gravity.END
+        p.x = Util.dp(ctx, 8f).toInt()
+        p.y = at.y + h
+        try {
+            wm.addView(b, p)
+            bar = b
+        } catch (e: Exception) {
+            bar = null
+        }
+    }
+
+    private fun dropBar() {
+        val b = bar ?: return
+        bar = null
+        try {
+            wm.removeView(b)
+        } catch (e: Exception) {
         }
     }
 
@@ -172,6 +213,12 @@ class AvatarOverlay(private val ctx: Context) {
             return
         }
         leaving = true
+        dropBar()
+        // hidden by the user: no goodbye on the screen either
+        if (r.visibility != View.VISIBLE) {
+            hide()
+            return
+        }
         val v = view
         r.leave { if (view === v) hide() }
     }
@@ -185,6 +232,7 @@ class AvatarOverlay(private val ctx: Context) {
     fun hide() {
         leaving = false
         shownKey = ""
+        dropBar()
         val v = view
         if (v != null) {
             try {

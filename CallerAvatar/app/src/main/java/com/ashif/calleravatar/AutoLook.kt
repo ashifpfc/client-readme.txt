@@ -8,6 +8,12 @@ object AutoLook {
     fun applies(c: Context, p: Person?): Boolean =
         Prefs.getBool(c, Prefs.AUTO, true) && (p == null || (p.body == 2 && !p.fixed))
 
+    /** The scene a call opens with, so that every call starts differently. */
+    fun firstScene(c: Context): String = draw(
+        c, "scene",
+        listOf("duo", "team", "fight", "pull", "dog", "wedding", "kids", "cat", "flowers", "banner")
+    )
+
     /** A new look; a saved person keeps the name and the Male / Female setting. */
     fun next(c: Context, p: Person?): Person {
         val female = if (p != null) p.style == 1 else draw(c, "who", listOf("f", "m", "f", "m")) == "f"

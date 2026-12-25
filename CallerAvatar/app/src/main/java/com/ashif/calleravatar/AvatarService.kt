@@ -119,7 +119,7 @@ class AvatarService : Service() {
                 look = null
                 showCall(p, label)
                 main.removeCallbacksAndMessages(null)
-                main.postDelayed({ if (!overlay.positionMode()) overlay.leave() }, 20000)
+                main.postDelayed({ if (!overlay.positionMode()) overlay.leave() }, 60000)
             }
             A_APP_SHOW -> {
                 val name = intent.getStringExtra(EX_NAME)

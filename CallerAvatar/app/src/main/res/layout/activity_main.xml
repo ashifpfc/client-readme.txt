@@ -93,6 +93,20 @@
             android:text="New character on every call (automatic)" />
 
         <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swShow"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Party show during the call (dance, team, wedding, pets)" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
+            android:id="@+id/swControls"
+            style="@style/Sw"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="Pause, next and hide buttons during the call" />
+
+        <com.google.android.material.switchmaterial.SwitchMaterial
             android:id="@+id/swWa"
             style="@style/Sw"
             android:layout_width="match_parent"
@@ -231,7 +245,7 @@
             style="@style/Btn"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Test avatar for 20 seconds" />
+            android:text="Test avatar for 60 seconds" />
 
         <TextView
             style="@style/HeadLbl"

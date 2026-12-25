@@ -9,6 +9,8 @@ const rnd=(a,b)=>a+Math.random()*(b-a), damp=(a,b,k,dt)=>a+(b-a)*(1-Math.exp(-k*
 export class AvatarStage{
   constructor(canvas,o={}){
     this.o=Object.assign({talking:true,stand:false,tone:1,speed:45,fill:.66,fps:40,yaw:0,maxRatio:2,entry:'any',greet:'any',during:'any',bye:'any'},o);
+    this.x=0;this.z=0;this.yaw=0;this.tYaw=0;this.face={};this.mouth={};this.mt=0;this.blink=0;this.nb=2;this.t=0;this.headY=0;this.last=0;this.dragYaw=0;this.root=new T.Group();
+    if(o.host){const h=this.host=o.host;this.r=h.r;this.scene=h.scene;this.cam=h.cam;this.anim=h.anim=h.anim||{};this.root.visible=false;h.scene.add(this.root);this.shadow=h.shadow.clone();this.shadow.visible=false;h.scene.add(this.shadow);return}
     const r=this.r=new T.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'high-performance'});
     r.setClearColor(0,0);r.toneMapping=T.ACESFilmicToneMapping;r.toneMappingExposure=1.05;
     const s=this.scene=new T.Scene(),pm=new T.PMREMGenerator(r);
@@ -16,26 +18,27 @@ export class AvatarStage{
     const L=(c,i,x,y,z)=>{const l=new T.DirectionalLight(c,i);l.position.set(x,y,z);s.add(l)};
     L('#fff4ea',1.25,1.4,2.6,3);L('#dfe8ff',1.1,-2.2,2.6,-2);
     this.cam=new T.PerspectiveCamera(16,1,.1,60);
-    this.root=new T.Group();s.add(this.root);
+    s.add(this.root);
     const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d'),q=g.createRadialGradient(64,64,4,64,64,62);
     q.addColorStop(0,'rgba(0,0,0,.55)');q.addColorStop(.5,'rgba(0,0,0,.22)');q.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=q;g.fillRect(0,0,128,128);
     const sh=this.shadow=new T.Mesh(new T.PlaneGeometry(1.15,.95),new T.MeshBasicMaterial({map:new T.CanvasTexture(c),transparent:true,depthWrite:false,toneMapped:false}));
     sh.rotation.x=-Math.PI/2;sh.position.y=.004;sh.visible=false;s.add(sh);
-    this.x=0;this.yaw=0;this.tYaw=0;this.face={};this.mouth={};this.mt=0;this.blink=0;this.nb=2;this.t=0;this.headY=0;this.last=0;this.dragYaw=0;
     this.loop=this.loop.bind(this);this.raf=requestAnimationFrame(this.loop);
   }
   resize(w,h,ratio){this.r.setPixelRatio(Math.min(ratio||window.devicePixelRatio||1,this.o.maxRatio));this.r.setSize(w,h,false);this.w=w;this.h=h;this.frame()}
-  frame(){ // the person's height takes "fill" of the canvas height
-    if(!this.w)return;const H=(this.height||1.78)/this.o.fill,d=H/2/Math.tan(this.cam.fov*Math.PI/360);
+  get half(){return this.host?this.host._half:this._half}
+  get lim(){return Math.max(0,this.half-.62)}
+  frame(){if(this.host)return; // the person's height takes "fill" of the canvas height
+    if(!this.w)return;const H=(this.o.show?1.74:this.height||1.78)/this.o.fill,d=H/2/Math.tan(this.cam.fov*Math.PI/360);
     this.cam.aspect=this.w/this.h;this.cam.position.set(0,H*.5+.08,d);this.cam.lookAt(0,H/2-.115,0);this.cam.updateProjectionMatrix();
-    this.half=H*this.cam.aspect/2;this.lim=Math.max(0,this.half-.62);
+    this._half=H*this.cam.aspect/2;
   }
   // person = face id (f1..f6, m1..m6), outfit = clothes id (w1..w6, t1..t6)
   async load(person,outfit,base='models/'){
     const id=this.lid=(this.lid||0)+1,g=person[0],L=new GLTFLoader(),get=n=>L.loadAsync(base+n+'.glb');
     this.anim=this.anim||{};
-    const [h,o,a]=await Promise.all([this.person===person&&this.headG?this.headG:get(person),get(outfit),this.anim[g]||get('anim_'+g)]);if(id!==this.lid)return;
-    this.anim[g]=a;const fresh=this.person!==person;
+    const [h,o,a]=await Promise.all([this.person===person&&this.headG?this.headG:get(person),g==='k'?null:get(outfit),g==='k'?null:this.anim[g]||get('anim_'+g)]);if(id!==this.lid)return;
+    if(g!=='k')this.anim[g]=a;const clips=g==='k'?h.animations:a.animations;const fresh=this.person!==person;
     if(this.clothes)this.free(this.clothes);if(fresh&&this.model){this.root.remove(this.model);this.free([this.model])}
     const m=this.model=h.scene;this.headG=h;this.person=person;this.outfit=outfit;
     if(fresh){this.morphs=[];this.skins=[];this.hair=[];
@@ -45,16 +48,17 @@ export class AvatarStage{
         if(k.morphTargetDictionary)this.morphs.push(k)});
       this.bones={};m.traverse(k=>{if(k.isBone||!this.bones[k.name])this.bones[k.name]=k});this.head=this.bones.Head;this.neck=this.bones.Neck;
       this.keep=['Head','Neck','Spine1','Spine2','LeftUpLeg','RightUpLeg','LeftLeg','RightLeg','LeftFoot','RightFoot','LeftArm','RightArm','LeftForeArm','RightForeArm','LeftHand','RightHand'].map(n=>this.bones[n]).map(q=>[q,q.quaternion.clone()]);
-      this.height=g==='f'?1.66:1.8;
+      this.height=g==='f'?1.66:g==='k'?1.12:1.8;if(g==='k'){m.scale.setScalar(person==='k1'?.7:.68);this.bones.Head.scale.setScalar(1.2)}
       this.mx=new T.AnimationMixer(m);this.acts={};this.cur=null;
-      for(const c of a.animations){const k=c.name.toLowerCase(),n=k.startsWith('talk with')?'gesture':k.startsWith('model')?'catwalk':k.startsWith('phone')?'phone':k.startsWith('dance (g')?'groove':k.startsWith('dance')?'bounce':k.startsWith('sit down')?'sitdown':k.startsWith('sit idle')?'sit':k.startsWith('stand')?'standup':k;this.acts[n]=this.mx.clipAction(c)}
-      for(const n of ['sitdown','standup']){this.acts[n].setLoop(T.LoopOnce,1);this.acts[n].clampWhenFinished=true}
+      for(const c of clips){c.tracks=c.tracks.filter(q=>!(g==='k'&&/\.scale$/.test(q.name)));const k=c.name.toLowerCase(),n=k.startsWith('talk with')?'gesture':k.startsWith('model')?'catwalk':k.startsWith('phone')?'phone':k.startsWith('dance (g')?'groove':k.startsWith('dance')?'bounce':k.startsWith('sit down')?'sitdown':k.startsWith('sit idle')?'sit':k.startsWith('stand')?'standup':k.startsWith('fighting')?'stance':k.startsWith('punch')?'punch':k.startsWith('round')?'kick':k.startsWith('block')?'block':k.startsWith('hit')?'hit':k.startsWith('side')?'dodge':k.startsWith('knock')?'down':k.startsWith('get up')?'getup':k.startsWith('siu')?'siu':k.startsWith('thumb')?'thumb':k.startsWith('look')?'look':k;this.acts[n]=this.mx.clipAction(c)}
+      for(const n of ['sitdown','standup','down','getup','hit','dodge','kick'])if(this.acts[n]){this.acts[n].setLoop(T.LoopOnce,1);this.acts[n].clampWhenFinished=true}
       // seated talking: legs from the sitting clip, arms from the talking clip
       const arm=/(Shoulder|Arm|Hand)/,sub=(a,f,n)=>{const c=a.getClip().clone();c.name=n;c.tracks=c.tracks.filter(k=>arm.test(k.name)===f);return this.mx.clipAction(c)};
-      this.sitArms=sub(this.acts.sit,true,'sa');this.sitTalk=sub(this.acts.gesture,true,'st');this.acts.sit=sub(this.acts.sit,false,'sit');
+      if(this.acts.sit){this.sitArms=sub(this.acts.sit,true,'sa');this.sitTalk=sub(this.acts.gesture,true,'st');this.acts.sit=sub(this.acts.sit,false,'sit')}
       this.fingers={};for(const S of['Left','Right'])this.fingers[S]=['Index','Middle','Ring','Pinky','Thumb'].map(f=>[1,2,3,4].map(i=>this.bones[S+'Hand'+f+i]).filter(Boolean));
       for(const q of [].concat(...this.fingers.Left,...this.fingers.Right))this.keep.push([q,q.quaternion.clone()]);
       this.root.add(m)}
+    if(!o){this.clothes=[];this.cmats=[];this.skirt=null;this.shadow.visible=true;this.lite&&this.lighten();this.setTone(this.o.tone);this.setHair('');if(!this.host)this.start();return}
     // hang the clothes on this person's skeleton
     m.updateMatrixWorld(true);const list=[];o.scene.updateMatrixWorld(true);o.scene.traverse(k=>{if(k.isSkinnedMesh)list.push(k)});
     this.clothes=[];this.cmats=[];this.skirt=null;const skin=this.skins[0][0];let hat=false;
@@ -64,9 +68,14 @@ export class AvatarStage{
       if(/Keffiyeh/.test(q.name))hat=true;
       this.model.add(k);k.bind(new T.Skeleton(bs,inv),bm);k.frustumCulled=false;this.clothes.push(k);if(k.morphTargetDictionary&&'lift'in k.morphTargetDictionary){this.skirt=k;const A=k.geometry.attributes;this.sk=[A.skinIndex,A.skinWeight,A._sitj,A._sitw]}}
     for(const k of this.hair)k.visible=!hat;
-    m.position.y=(o.scene.userData.hips||0)-(a.scene.userData.hips||0);this.lehenga=!!this.skirt&&outfit==='w1';this.lift=0;this.sx=this.sz=this.vx=this.vz=0;this.shadow.visible=true;
-    this.setTone(this.o.tone);this.setColor(this.o.color);this.setHair(this.o.hair);this.frame();this.start();
+    m.position.y=(o.scene.userData.hips||0)-(a.scene.userData.hips||0);this.lehenga=!!this.skirt&&(outfit==='w1'||outfit==='w7');this.lift=0;this.sx=this.sz=this.vx=this.vz=0;this.shadow.visible=true;
+    this.setTone(this.o.tone);this.setColor(this.o.color);this.setHair(this.o.hair);if(this.lite)this.lighten();this.frame();if(!this.host||this.host===this)this.start();
   }
+  // supporting cast: a fixed smile instead of live face shapes, smaller textures
+  lighten(){const small=new Map(),shrink=t=>{if(!t||!t.image||!t.image.width||t.image.width<=512)return;if(small.has(t))return;small.set(t,1);const im=t.image,c=document.createElement('canvas');c.width=c.height=512;const x=c.getContext('2d',{willReadFrequently:false});x.globalCompositeOperation='copy';x.drawImage(im,0,0,512,512);im.close?.();t.image=c;t.needsUpdate=true};
+    this.root.traverse(o=>{if(!o.isMesh)return;if(/^(Teeth|Tongue|Mouth)$/.test(o.material.name)){o.visible=false;return}
+      const M=o.geometry.morphAttributes,d=o.morphTargetDictionary;if(M.position&&d&&!('lift'in d)){const P=o.geometry.attributes.position;for(const [k,w] of [['mouthSmile',.6],['eyeSquintLeft',.25],['eyeSquintRight',.25],['eyeBlinkLeft',.14],['eyeBlinkRight',.14]]){const i=d[k];if(i===undefined)continue;const A=M.position[i];for(let v=0;v<P.count;v++)P.setXYZ(v,P.getX(v)+A.getX(v)*w,P.getY(v)+A.getY(v)*w,P.getZ(v)+A.getZ(v)*w)}P.needsUpdate=true;o.geometry.morphAttributes={};o.morphTargetInfluences=undefined;o.morphTargetDictionary=undefined}
+      if(o.material.map&&o.material.alphaMode===undefined&&!o.material.userData.lum)shrink(o.material.map);shrink(o.material.normalMap);shrink(o.material.roughnessMap)});this.morphs=[]}
   free(list){for(const r of list){r.removeFromParent();r.traverse(o=>{if(!o.isMesh)return;o.geometry.dispose();const q=o.material;if(q.name==='Skin'&&!list.includes(this.model))return;for(const k in q)q[k]?.isTexture&&q[k].dispose();q.dispose()})}}
   // recolour: keeps the cloth's shading, swaps its colour; the texture's alpha marks what may change
   tintable(q){const u=q.userData.u={c:{value:new T.Color(1,1,1)},k:{value:0},l:{value:q.userData.lum||.3}};const hair=q.name==='Hair';
@@ -123,7 +132,14 @@ export class AvatarStage{
     const ring=new T.Mesh(new T.TorusGeometry(.225,.011,8,40),au);ring.rotation.x=Math.PI/2;ring.position.y=.285;g.add(ring);
     for(let i=0;i<4;i++){const l=new T.Mesh(new T.CylinderGeometry(.013,.009,.29,10),au),a=i*Math.PI/2+.78;l.position.set(Math.cos(a)*.17,.145,Math.sin(a)*.17);g.add(l)}
     const sh=this.shadow.clone();sh.scale.set(.6,.7,1);sh.position.set(0,.003,0);sh.visible=true;g.add(sh);g.visible=false;this.scene.add(g)}
+  // ---- used by the show: move anywhere on the stage, then hold
+  go(x,z=this.z,o={}){this.sc=true;this.pose=null;this.arrived=false;this.path={x,z,v:o.v||(o.run?2.5:1.15),face:o.face??0,back:o.back};this.mode='walk';const a=o.clip||(o.run?'run':this.lehenga?'catwalk':'walk');this.runs=a==='run';this.play(a,.25)}
+  hold(n='idle',yaw=0,f=.3){this.sc=true;this.path=null;this.pose=n==='namaste'||n==='salam'?n:null;this.mode='act';this.tYaw=yaw;this.until=1e9;this.play(this.pose?'idle':n,f)}
+  once(n,f=.15){this.hold(n,this.tYaw,f);const a=this.acts[n];if(a){a.reset().play();return a.getClip().duration}return 1}
+  groove(n,sync){this.sc=true;this.path=null;this.pose=null;this.mode='dance';this.twN=0;this.tYaw=0;this.until=this.swap=1e9;const c=this.cur;this.play(n,.3);if(this.cur!==c&&sync!==undefined)this.cur.time=sync%this.cur.getClip().duration}
+  spinNow(n=2,s=1){this.sc=true;this.path=null;this.pose=null;this.mode='dance';this.until=this.swap=1e9;this.twT=0;this.twN=n;this.twS=s;this.play(this.lehenga?'catwalk':'walk',.3)}
   next(){
+    if(this.sc&&!this.leaving){this.pose=null;this.mode='act';this.until=1e9;return}
     const s=this.q&&this.q.shift();this.pose=null;
     if(s){const [k,v]=s;if(k==='act')this.act(v);else if(k==='dance')this.dance(v);else if(k==='sit')this.sit();else if(k==='end')this.finish();
       else{const d=this.x>=0?1:-1;if(k==='danceout'){this.mode='slide';this.dir=d;this.goal=d*(this.half+.6);this.tYaw=d*.5;this.play(this.pickDance())}else this.walkTo(d*(this.half+.6))}return}
@@ -134,27 +150,30 @@ export class AvatarStage{
     if(this.o.stand||this.lim<.18||this.mode==='walk'||this.mode==='slide'||this.mode==='dance')this.act(n);
     else this.walkTo((this.x>0?rnd(-1,-.35):rnd(.35,1))*this.lim)}
   loop(now){
-    this.raf=requestAnimationFrame(this.loop);const el=(now-this.last)/1000;if(el<1/this.o.fps-.004)return;this.last=now;const dt=Math.min(el,.1);
-    if(!this.model||!this.w)return;this.step(dt);this.r.render(this.scene,this.cam)}
+    this.raf=requestAnimationFrame(this.loop);const el=(now-this.last)/1000;if(el<1/this.o.fps-.004)return;this.last=now;const dt=Math.min(el,.1);if(el<1)this.el=(this.el||.04)*.95+el*.05;
+    if(!this.model||!this.w||this.paused)return;this.tick?this.tick(dt):this.step(dt);this.r.render(this.scene,this.cam)}
   step(dt){
     this.t+=dt;
-    if(this.mode==='walk'){const v=Math.min(1.7,Math.max(.55,this.o.speed/45*.95))*(this.leaving?1.3:1)*(this.lehenga?.72:1);this.gait().setEffectiveTimeScale(v/WALK_MS);
+    if(this.mode==='walk'&&this.path){const p=this.path,dx=p.x-this.x,dz=p.z-this.z,d=Math.hypot(dx,dz),v=p.v*(this.lehenga&&!this.runs?.8:1);
+      if(d<.03){this.path=null;this.arrived=true;this.mode='act';this.until=1e9;this.tYaw=p.face;this.play('idle',.3)}
+      else{let y=Math.atan2(dx,dz)+(p.back?Math.PI:0);y-=Math.round((y-this.yaw)/6.2832)*6.2832;this.tYaw=y;const s=Math.min(d,v*dt);this.x+=dx/d*s;this.z+=dz/d*s;this.cur.setEffectiveTimeScale((p.back?-1:1)*v/(this.runs?3.1:WALK_MS)/(this.person[0]==='k'?.7:1))}}
+    else if(this.mode==='walk'){const v=Math.min(1.7,Math.max(.55,this.o.speed/45*.95))*(this.leaving?1.3:1)*(this.lehenga?.72:1);this.gait().setEffectiveTimeScale(v/WALK_MS);
       const al=Math.max(0,Math.sin(Math.abs(this.yaw))*Math.sign(this.yaw)*this.dir);this.x+=this.dir*v*Math.min(1,al*1.12)*dt;if((this.goal-this.x)*this.dir<=0)this.next()}
     else if(this.mode==='slide'){this.x+=this.dir*.5*dt;if((this.goal-this.x)*this.dir<=0)this.next()}
     else if(this.mode==='sitdown'){if(this.t>this.until){if(this.sitStage===0){this.sitStage=1;this.skirtSit(true);this.play('sitdown',.2);this.until=this.t+1.95}else{this.mode='sit';this.sitting=true;this.tYaw=this.yaw;this.play('sit',.15);this.armMix(1);for(const a of[this.sitArms,this.sitTalk])a.setEffectiveWeight(a._w);this.until=this.t+1.2}}}
     else if(this.mode==='standup'){if(this.t>this.until){this.skirtSit(false);this.next()}}
     else if(this.mode==='dance'){
-      if(this.twN){this.twT+=dt/1.7;if(this.twT>=this.twN){this.twN=0;this.twT=0;this.play(this.pickDance(),.35);this.swap=this.t+rnd(3,6)}}
+      if(this.twN){this.twT+=dt/1.7;if(this.twT>=this.twN){this.twN=0;this.twT=0;if(this.sc){this.twDone=true;this.play('idle',.3)}else this.play(this.pickDance(),.35);this.swap=this.t+rnd(3,6)}}
       else if(this.t>this.until)this.next();else if(this.t>this.swap){this.swap=this.t+rnd(3,5);this.skirt&&Math.random()<.6?this.twirl():this.play(this.curN==='groove'?'bounce':'groove')}}
     else if(this.t>this.until)this.next();
     {const f=this.mode==='dance'&&this.twN?this.twT/this.twN:0;this.spin=f?(this.twS*Math.PI*2*this.twN*(f<.5?2*f*f:1-2*(1-f)*(1-f))):0;this.twW=damp(this.twW||0,f?1:0,5,dt)}
-    if(this.seat){const g=this.seat,on=this.mode==='sitdown'||this.mode==='sit'||this.mode==='standup';this.sg=damp(this.sg||0,on?1:0,9,dt);g.visible=this.sg>.02;if(on){const y=this.yaw+this.dragYaw;g.position.set(this.x-Math.sin(y)*.5,0,-Math.cos(y)*.5)}g.scale.setScalar(Math.max(.01,this.sg))}
+    if(this.seat){const g=this.seat,on=this.mode==='sitdown'||this.mode==='sit'||this.mode==='standup';this.sg=damp(this.sg||0,on?1:0,9,dt);g.visible=this.sg>.02;if(on){const y=this.yaw+this.dragYaw;g.position.set(this.x-Math.sin(y)*.5,0,this.z-Math.cos(y)*.5)}g.scale.setScalar(Math.max(.01,this.sg))}
     if(this.am)for(const a of[this.sitArms,this.sitTalk])a.setEffectiveWeight(damp(a.getEffectiveWeight(),a._w,5,dt));
-    this.yaw=damp(this.yaw,this.tYaw,this.mode==='walk'?6:5,dt);
+    this.yaw=damp(this.yaw,this.tYaw,this.mode==='walk'?6:5,dt);if(!this.sc)this.z=damp(this.z,0,1.5,dt);
     for(const [b,q] of this.keep)b.quaternion.copy(q);this.mx.update(dt);for(const [b,q] of this.keep)q.copy(b.quaternion);
-    this.root.position.x=this.x;this.root.rotation.y=this.yaw+this.dragYaw+this.spin;this.shadow.position.x=this.x;
+    this.root.position.x=this.x;this.root.position.z=this.shadow.position.z=this.z;this.root.rotation.y=this.yaw+this.dragYaw+this.spin;this.shadow.position.x=this.x;
     // keep looking at the viewer while the body faces elsewhere
-    const want=this.mode==='walk'?-T.MathUtils.clamp(this.yaw,-1,1)*(Math.sin(this.t*.7)>-.35?.62:.1):-this.yaw*.6;this.headY=damp(this.headY,want,4,dt);
+    const wy=this.yaw-Math.round(this.yaw/6.2832)*6.2832;const want=this.gaze!==undefined?this.gaze:Math.abs(wy)>2?0:this.mode==='walk'?-T.MathUtils.clamp(wy,-1,1)*(Math.sin(this.t*.7)>-.35?.62:.1):-T.MathUtils.clamp(wy,-1.4,1.4)*.6;this.headY=damp(this.headY,want,4,dt);
     this.neck?.rotateY(this.headY*.4);this.head?.rotateY(this.headY*.6+Math.sin(this.t*1.3)*.02);
     if(this.o.talking&&this.head)this.head.rotateX(Math.sin(this.t*3.1)*.025*Math.sin(this.t*.9));
     if(this.sitting)this.neck.rotateX(-.16);
@@ -163,7 +182,7 @@ this.poses(dt);if(this.skirt)this.cloth(dt);
     // eyes
     this.nb-=dt;if(this.nb<0){this.nb=rnd(1.8,5);this.bt=0}if(this.bt!=null){this.bt+=dt;const p=this.bt/.2;this.blink=p>1?0:Math.sin(p*Math.PI);if(p>1)this.bt=null}
     // mouth
-    this.mt-=dt;if(this.mt<0){if(this.o.talking&&this.curN!=='laugh'&&!this.leaving&&!['dance','slide'].includes(this.mode)){if((this.syl=(this.syl||6)-1)<=0){this.syl=rnd(6,18)|0;this.vis=null;this.mt=rnd(.25,.7)}else{this.vis=VIS[Math.random()*VIS.length|0];this.amt=rnd(.45,.95);this.mt=rnd(.08,.17)}}else{this.vis=null;this.mt=.1}}
+    this.mt-=dt;if(this.mt<0){if(this.o.talking&&this.curN!=='laugh'&&!this.leaving&&!['dance','slide'].includes(this.mode)&&!this.hush){if((this.syl=(this.syl||6)-1)<=0){this.syl=rnd(6,18)|0;this.vis=null;this.mt=rnd(.25,.7)}else{this.vis=VIS[Math.random()*VIS.length|0];this.amt=rnd(.45,.95);this.mt=rnd(.08,.17)}}else{this.vis=null;this.mt=.1}}
     const laugh=this.curN==='laugh',F={mouthSmile:laugh?.9:this.curN==='wave'||this.pose||this.mode==='dance'||this.mode==='slide'?.65:.3,jawOpen:laugh?.22+.14*Math.sin(this.t*16):0,eyeSquintLeft:laugh?.55:.22,eyeSquintRight:laugh?.55:.22,browInnerUp:this.vis?.15+.15*Math.sin(this.t*1.7):.05};
     for(const v of VIS){this.mouth[v]=damp(this.mouth[v]||0,v===this.vis?this.amt:0,22,dt);F[v]=this.mouth[v]}
     F.eyeBlinkLeft=F.eyeBlinkRight=Math.max(.13,this.blink);
@@ -194,7 +213,7 @@ this.poses(dt);if(this.skirt)this.cloth(dt);
     H.quaternion.slerp(turn(H,q),w);H.updateMatrixWorld(true);
     F.forEach((ch,i)=>{const sp=i===4?d.clone().multiplyScalar(.93).addScaledVector(n,.25).normalize():d.clone();for(let k=0;k<ch.length-1;k++){const f=wp(ch[k+1]).sub(wp(ch[k])).normalize(),qq=new T.Quaternion().setFromUnitVectors(f,sp);ch[k].quaternion.slerp(turn(ch[k],qq),w*.92);ch[k].updateMatrixWorld(true)}})}
   cloth(dt){
-    const walk=this.mode==='walk',i=this.skirt.morphTargetInfluences,d=this.skirt.morphTargetDictionary;
+    const walk=this.mode==='walk'&&!this.free2,i=this.skirt.morphTargetInfluences,d=this.skirt.morphTargetDictionary;
     // the hem follows the body with a little delay
     const gx=walk?-.55:0,ph=this.cur?this.cur.time/this.cur.getClip().duration*Math.PI*2:0,ax=walk?Math.sin(ph)*.45:Math.sin(this.t*1.1)*.12,az=(walk&&this.lehenga?-.3:0)+Math.cos(this.t*1.4)*.08;
     this.vx+=((ax-this.sx)*38-this.vx*6)*dt;this.sx+=this.vx*dt;this.vz+=((az-this.sz)*38-this.vz*6)*dt;this.sz+=this.vz*dt;const st=this.sitting||this.mode==='sitdown'||this.mode==='standup'?0:1;i[d.swayX]=this.sx*st;i[d.swayZ]=this.sz*st;if('seat'in d)i[d.seat]=damp(i[d.seat],this.sitting||this.mode==='sitdown'&&this.sitStage===1?1:0,3.5,dt);if('flare'in d)i[d.flare]=damp(i[d.flare],this.mode==='dance'?(this.twN?1:.18):0,3.5,dt);
@@ -211,5 +230,5 @@ this.poses(dt);if(this.skirt)this.cloth(dt);
     const aim=(bone,from,to)=>{const q=new T.Quaternion().setFromUnitVectors(from.normalize(),to.normalize()),pq=bone.parent.getWorldQuaternion(new T.Quaternion()),wq=bone.getWorldQuaternion(new T.Quaternion());bone.quaternion.copy(pq.invert().multiply(q).multiply(wq));bone.updateMatrixWorld(true)};
     aim(A,b.sub(a),e.clone().sub(a));aim(B,wp(C).sub(wp(B)),t.sub(wp(B)));
     [A,B,C].forEach((bn,i)=>{const f=bn.quaternion.clone();bn.quaternion.copy(q0[i]).slerp(f,w)})}
-  dispose(){cancelAnimationFrame(this.raf);this.r.dispose()}
+  dispose(){if(this.host){this.lid=-1;this.free([this.model,...(this.clothes||[])].filter(Boolean));this.root.removeFromParent();this.shadow.removeFromParent();this.seat?.removeFromParent();return}cancelAnimationFrame(this.raf);this.r.dispose()}
 }

@@ -11,8 +11,8 @@ android {
         applicationId = "com.ashif.calleravatar"
         minSdk = 26
         targetSdk = 32
-        versionCode = 7
-        versionName = "2.2.0"
+        versionCode = 8
+        versionName = "3.0.0"
     }
 
     buildTypes {
